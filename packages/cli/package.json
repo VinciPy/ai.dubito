@@ -1,0 +1,10 @@
+{
+  "name": "ai-memory",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": { "ai-memory": "dist/index.js" },
+  "scripts": { "build": "tsc -b" },
+  "dependencies": { "@ai-memory/core": "workspace:*", "@ai-memory/verify": "workspace:*", "@ai-memory/ingest": "workspace:*", "commander": "^12.1.0" }
+}

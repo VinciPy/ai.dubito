@@ -1,0 +1,65 @@
+import type { Check, Memory } from "@ai-memory/core";
+import { pathExists } from "./checks/pathExists.js";
+import { jsonPath } from "./checks/jsonPath.js";
+import { grep } from "./checks/grep.js";
+import { symbolExists, symbolSignature } from "./checks/symbol.js";
+import { command } from "./checks/command.js";
+import { hashAnchor } from "./hash.js";
+import type { Ctx, Verifier, VerifyReport } from "./types.js";
+
+const verifiers: Record<Check["kind"], Verifier> = {
+  "path-exists": pathExists,
+  "json-path": jsonPath,
+  grep,
+  "symbol-exists": symbolExists,
+  "symbol-signature": symbolSignature,
+  command,
+  // anchor-hash é tratado como etapa de frescor, não como check declarado.
+  "anchor-hash": async () => ({ outcome: "unknown" }),
+};
+
+export interface CascadeOptions {
+  /** Paths tocados pelo diff; undefined = verificar tudo (CI noturno). */
+  changed?: Set<string>;
+}
+
+export function selectMemories(all: Memory[], changed?: Set<string>): Memory[] {
+  if (!changed) return all.filter((m) => m.meta.status !== "superseded");
+  return all.filter((m) => {
+    if (m.meta.status === "superseded") return false;
+    const anchored = m.meta.anchors.some((a) => "path" in a && changed.has(a.path));
+    const checked = m.meta.checks.some((c) => changed.has(c.target.split(/#|::/)[0]!));
+    return anchored || checked;
+  });
+}
+
+export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
+  // 1. Frescor: algum hash ancorado mudou?
+  let hashChanged = false;
+  for (const a of m.meta.anchors) {
+    if (!("path" in a) || !a.hash) continue;
+    const now = await hashAnchor(ctx.root, a.path, a.symbol);
+    if (now !== a.hash) hashChanged = true;
+  }
+
+  // 2. Verdade: roda os checks declarados.
+  const results = [];
+  for (const check of m.meta.checks) results.push({ check, result: await verifiers[check.kind](check, ctx) });
+
+  const anyFail = results.some((r) => r.result.outcome === "fail");
+  const decisive = results.some((r) => r.result.outcome === "pass");
+
+  let next = m.meta.status;
+  if (anyFail) next = "stale";
+  else if (decisive) next = "active";
+  else if (hashChanged) next = "suspect"; // sem check decisório + código ancorado mudou
+  // 3. LLM (--llm) entra aqui para os suspect, gerando patch; fora do esqueleto.
+
+  return { memory: m, next, results, hashChanged };
+}
+
+export async function runCascade(all: Memory[], ctx: Ctx, opts: CascadeOptions = {}): Promise<VerifyReport[]> {
+  const out: VerifyReport[] = [];
+  for (const m of selectMemories(all, opts.changed)) out.push(await verifyMemory(m, ctx));
+  return out;
+}
