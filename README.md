@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧠 ai.memory
+# ai.memory
 
 **Memória verificável para agentes de código**
 
@@ -12,13 +12,13 @@ Memórias em markdown, versionadas no próprio repo, que sabem dizer *quando* e 
 [![Vitest](https://img.shields.io/badge/tested%20with-vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
 ![Status](https://img.shields.io/badge/status-Fase%200%2F1-orange)
 
-[Por quê](#-por-quê) · [Como funciona](#️-como-funciona) · [Formato](#-formato-de-uma-memória) · [CLI](#-cli) · [Arquitetura](#-arquitetura) · [Desenvolvimento](#️-desenvolvimento)
+[Por quê](#por-quê) · [Como funciona](#como-funciona) · [Formato](#formato-de-uma-memória) · [CLI](#cli) · [Arquitetura](#arquitetura) · [Desenvolvimento](#desenvolvimento)
 
 </div>
 
 ---
 
-## ✨ Por quê
+## Por quê
 
 Agentes como **Claude Code** e **Codex** esquecem tudo entre sessões — e quando lembram, a memória
 costuma estar desatualizada sem ninguém perceber. O `ai.memory` resolve isso com duas ideias:
@@ -27,7 +27,7 @@ costuma estar desatualizada sem ninguém perceber. O `ai.memory` resolve isso co
 <tr>
 <td width="50%" valign="top">
 
-### ✅ Verificação de verdade, não só de frescor
+### Verificação de verdade, não só de frescor
 
 Cada memória declara **checks determinísticos** (`json-path`, `grep`, `path-exists`, `symbol-signature`…).
 Quando o código ancorado muda, a CLI diz *por que* a memória ficou falsa:
@@ -41,7 +41,7 @@ stale  test-script  package.json#scripts.test não existe mais
 </td>
 <td width="50%" valign="top">
 
-### ⛏️ Mineração de transcripts
+### Mineração de transcripts
 
 Lê os transcripts que o harness **já grava** e extrai correções do usuário, reverts e loops de erro
 como **memórias candidatas com evidência**:
@@ -56,7 +56,7 @@ Nada de pedir para o agente "lembrar" manualmente.
 </tr>
 </table>
 
-## ⚙️ Como funciona
+## Como funciona
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ flowchart LR
 4. **Compile** — as memórias ativas viram um bloco enxuto (com orçamento de tokens) em `CLAUDE.md` e `AGENTS.md`.
 5. **Hook** — antes de uma edição, o agente recebe as memórias relevantes ao arquivo tocado.
 
-## 📄 Formato de uma memória
+## Formato de uma memória
 
 ```markdown
 ---
@@ -113,7 +113,7 @@ de float causou diferença de centavos na fatura (revert 4a7c21e).
 | `scope` | `local` (só você) ou `team` (versionada e compartilhada) |
 | `supersedes` / `overrides` | Relações e precedência entre memórias |
 
-## 💻 CLI
+## CLI
 
 ```bash
 ai-memory init                  # cria .memory/ e instala hooks
@@ -129,21 +129,21 @@ ai-memory stats                 # métricas de uso e verificação
 > [!TIP]
 > `ai-memory verify --base origin/main` no CI garante que nenhum PR deixa memória falsa para trás.
 
-## 🧩 Arquitetura
+## Arquitetura
 
 Monorepo pnpm com cinco pacotes:
 
 | Pacote | Responsabilidade |
 | --- | --- |
-| 📦 [`packages/core`](packages/core) | schema (zod), store `.memory/`, relações e precedência, compile do bloco |
-| 🔍 [`packages/verify`](packages/verify) | verificadores + cascata hash → checks → (LLM) |
-| ⛏️ [`packages/ingest`](packages/ingest) | parsers de transcript, detecção de sinais, destilação |
-| 💻 [`packages/cli`](packages/cli) | `ai-memory` (verify, compile, hook pre-edit, …) |
-| 📊 [`packages/eval`](packages/eval) | harness de replay e métricas |
+| [`packages/core`](packages/core) | schema (zod), store `.memory/`, relações e precedência, compile do bloco |
+| [`packages/verify`](packages/verify) | verificadores + cascata hash → checks → (LLM) |
+| [`packages/ingest`](packages/ingest) | parsers de transcript, detecção de sinais, destilação |
+| [`packages/cli`](packages/cli) | `ai-memory` (verify, compile, hook pre-edit, …) |
+| [`packages/eval`](packages/eval) | harness de replay e métricas |
 
 O design completo está em [**docs/design.md**](docs/design.md).
 
-## 🛠️ Desenvolvimento
+## Desenvolvimento
 
 Requer **Node ≥ 20**.
 
@@ -155,7 +155,7 @@ pnpm typecheck   # tsc -b
 pnpm build
 ```
 
-## 🗺️ Status
+## Status
 
 > [!NOTE]
 > Projeto em fase inicial (**Fase 0/1**): esqueleto dos pacotes, schema, cascata de verificação e
