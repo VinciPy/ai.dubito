@@ -26,7 +26,17 @@ import {
   type Memory,
 } from "@ai-memory/core";
 import { hashAnchor } from "@ai-memory/verify";
-import { detectSignals, readClaudeSession, type Signal, type Session } from "@ai-memory/ingest";
+import {
+  detectSignals,
+  distill,
+  llmClient,
+  llmConfigFromEnv,
+  readClaudeSession,
+  type Complete,
+  type Distilled,
+  type Signal,
+  type Session,
+} from "@ai-memory/ingest";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const exists = (p: string) => stat(p).then(() => true, () => false);
@@ -193,7 +203,7 @@ function toRel(root: string, p?: string): string | undefined {
   return r.startsWith("..") ? undefined : r;
 }
 
-/** Fase 0/1: candidata heurística direto do sinal. A destilação com LLM (estágio 3) entra na Fase 2. */
+/** Candidata heurística direto do sinal (sem LLM, ou quando a destilação falha). */
 export function candidateFrom(root: string, s: Session, sig: Signal): Memory | null {
   const evidenceRef = `claude:${s.id}/L${sig.line}`;
   const path = toRel(root, sig.path);
@@ -220,7 +230,38 @@ export function candidateFrom(root: string, s: Session, sig: Signal): Memory | n
   return { meta, body, file: "" };
 }
 
-export async function ingest(root: string, o: { since: string; dryRun?: boolean; dir?: string }): Promise<void> {
+/** Candidata a partir da saída do LLM (estágio 3). `null` quando o modelo descartou o sinal. */
+export function candidateFromDistilled(root: string, s: Session, sig: Signal, d: Distilled): Memory | null {
+  if (!d.keep || !d.type || !d.text) return null;
+  const body = d.why ? `${d.text.trim()}\n\n**Por quê:** ${d.why.trim()}` : d.text.trim();
+  const anchors = d.anchors.length ? d.anchors : toRel(root, sig.path) ? [{ path: toRel(root, sig.path)! }] : [];
+  const meta = Frontmatter.parse({
+    id: `${slugify(d.text, 40)}-${s.id.slice(0, 6)}`.replace(/[^a-z0-9-]/g, ""),
+    type: d.type,
+    scope: "local",
+    confidence: 0.4,
+    anchors,
+    checks: d.checks,
+    evidence: [
+      { source: "transcript", ref: `claude:${s.id}/L${sig.line}`, quote: sig.text ? redact(sig.text, root).slice(0, 160) : undefined },
+    ],
+    created: today(),
+    tags: ["ingest", sig.kind, "llm"],
+  });
+  return { meta, body, file: "" };
+}
+
+export interface IngestOpts {
+  since: string;
+  dryRun?: boolean;
+  dir?: string;
+  /** `anthropic|ollama[:modelo]`; padrão: `AI_MEMORY_LLM`. */
+  llm?: string;
+  /** Para testes. */
+  complete?: Complete;
+}
+
+export async function ingest(root: string, o: IngestOpts): Promise<void> {
   const dir = o.dir ?? claudeProjectDir(root);
   const cutoff = Date.now() - parseDuration(o.since);
   const files = await readdir(dir).catch(() => [] as string[]);
@@ -234,6 +275,11 @@ export async function ingest(root: string, o: { since: string; dryRun?: boolean;
     return;
   }
 
+  const cfg = llmConfigFromEnv(o.llm ?? process.env.AI_MEMORY_LLM);
+  const complete = o.complete ?? (cfg ? llmClient(cfg) : undefined);
+  let discarded = 0;
+  let llmErrors = 0;
+
   const all = await loadAll(root);
   let created = 0;
   let reinforced = 0;
@@ -242,7 +288,19 @@ export async function ingest(root: string, o: { since: string; dryRun?: boolean;
     const s = await readClaudeSession(f);
     for (const sig of detectSignals(s)) {
       signals++;
-      const cand = candidateFrom(root, s, sig);
+      let cand: Memory | null;
+      if (complete) {
+        const d = await distill(complete, s, sig, root).catch((e: Error) => {
+          console.error(`llm: ${e.message}`);
+          return null;
+        });
+        if (d && !d.keep) {
+          discarded++;
+          continue;
+        }
+        if (!d) llmErrors++;
+        cand = d ? candidateFromDistilled(root, s, sig, d) : candidateFrom(root, s, sig);
+      } else cand = candidateFrom(root, s, sig);
       if (!cand) continue;
       const dup = findDuplicate(cand, all);
       if (dup) {
@@ -263,7 +321,9 @@ export async function ingest(root: string, o: { since: string; dryRun?: boolean;
     }
   }
   console.log(
-    `${recent.length} sessões, ${signals} sinais, ${created} novas, ${reinforced} reforçadas${o.dryRun ? " (dry-run)" : ""}`,
+    `${recent.length} sessões, ${signals} sinais, ${created} novas, ${reinforced} reforçadas` +
+      (complete ? `, ${discarded} descartadas pelo LLM, ${llmErrors} com fallback heurístico` : "") +
+      (o.dryRun ? " (dry-run)" : ""),
   );
 }
 

@@ -163,5 +163,6 @@ cargo build --release   # target/release/ai-memory-hook
 
 > [!NOTE]
 > Projeto em fase inicial (**Fase 0/1**): esqueleto dos pacotes, schema, cascata de verificação e
-> parsers. Todos os comandos da CLI funcionam; o `ingest` ainda gera candidatas por heurística
-> (a destilação com LLM vem na Fase 2) e o `stats` ainda não mostra uso do hook.
+> parsers. Todos os comandos da CLI funcionam; o `ingest` destila candidatas com LLM quando
+> configurado (`--llm anthropic|ollama[:modelo]` ou `AI_MEMORY_LLM`), com fallback heurístico, e o
+> `stats` ainda não mostra uso do hook.

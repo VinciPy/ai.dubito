@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { Command } from "commander";
 import { compileBlock, injectBlock, lint, loadAll, writeIndex } from "@ai-memory/core";
 import { runCascade } from "@ai-memory/verify";
-import { add, gc, ingest, init, promoteCmd, stats, type AddOpts } from "./commands.js";
+import { add, gc, ingest, init, promoteCmd, stats, type AddOpts, type IngestOpts } from "./commands.js";
 
 const root = process.cwd();
 const program = new Command("ai-memory").description("Memória verificável para agentes de código");
@@ -27,8 +27,9 @@ program
   .option("--since <dur>", "janela (12h, 7d, 2w)", "7d")
   .option("--dir <path>", "pasta dos transcripts (padrão: ~/.claude/projects/<repo>)")
   .option("--dry-run", "só mostra o que seria gravado")
+  .option("--llm <provider[:model]>", "destila com LLM: anthropic | ollama (padrão: $AI_MEMORY_LLM)")
   .description("extrai memórias de transcripts e git")
-  .action(run((o: { since: string; dir?: string; dryRun?: boolean }) => ingest(root, o)));
+  .action(run((o: IngestOpts) => ingest(root, o)));
 program
   .command("add <type>")
   .description("cria uma memória manualmente (texto por --text ou stdin)")
