@@ -5,20 +5,53 @@ import { execFileSync } from "node:child_process";
 import { Command } from "commander";
 import { compileBlock, injectBlock, lint, loadAll, writeIndex } from "@ai-memory/core";
 import { runCascade } from "@ai-memory/verify";
+import { add, gc, ingest, init, promoteCmd, stats, type AddOpts } from "./commands.js";
 
 const root = process.cwd();
 const program = new Command("ai-memory").description("Memória verificável para agentes de código");
-const todo = (what: string) => () => {
-  console.error(`ai-memory: "${what}" ainda não implementado`);
-  process.exitCode = 2;
-};
+const collect = (v: string, acc: string[]) => [...acc, v];
+const run =
+  <A extends unknown[]>(fn: (...a: A) => Promise<void>) =>
+  async (...a: A) => {
+    try {
+      await fn(...a);
+    } catch (e) {
+      console.error(`ai-memory: ${(e as Error).message}`);
+      process.exitCode = 2;
+    }
+  };
 
-program.command("init").description("cria .memory/ e instala hooks").action(todo("init"));
-program.command("ingest").option("--since <dur>", "janela", "7d").description("extrai memórias de transcripts e git").action(todo("ingest"));
-program.command("add <type>").description("cria uma memória manualmente").action(todo("add"));
-program.command("promote <id>").description("move de local para team").action(todo("promote"));
-program.command("gc").description("funde memórias irmãs (diff para PR)").action(todo("gc"));
-program.command("stats").description("métricas de uso e verificação").action(todo("stats"));
+program.command("init").description("cria .memory/ e instala hooks").action(run(() => init(root)));
+program
+  .command("ingest")
+  .option("--since <dur>", "janela (12h, 7d, 2w)", "7d")
+  .option("--dir <path>", "pasta dos transcripts (padrão: ~/.claude/projects/<repo>)")
+  .option("--dry-run", "só mostra o que seria gravado")
+  .description("extrai memórias de transcripts e git")
+  .action(run((o: { since: string; dir?: string; dryRun?: boolean }) => ingest(root, o)));
+program
+  .command("add <type>")
+  .description("cria uma memória manualmente (texto por --text ou stdin)")
+  .option("--id <slug>", "id estável (padrão: slug do texto)")
+  .option("--scope <scope>", "team | local", "local")
+  .option("--text <md>", "corpo da memória")
+  .option("--anchor <path|glob>", "path[#símbolo] ou glob; repetível", collect, [])
+  .option("--check <kind:target[=expect]>", "verificador; repetível", collect, [])
+  .option("--tag <tag>", "repetível", collect, [])
+  .option("--evidence <ref>", "referência manual; repetível", collect, [])
+  .option("--confidence <0..1>")
+  .action(run((type: string, o: AddOpts) => add(root, type, o)));
+program
+  .command("promote <id>")
+  .option("--force", "promove mesmo sem 2 sessões ou evidência de git")
+  .description("move de local para team")
+  .action(run((id: string, o: { force?: boolean }) => promoteCmd(root, id, o)));
+program
+  .command("gc")
+  .option("--write", "grava a fusão (sem isso, só mostra)")
+  .description("funde memórias irmãs (diff para PR)")
+  .action(run((o: { write?: boolean }) => gc(root, o)));
+program.command("stats").description("métricas de uso e verificação").action(run(() => stats(root)));
 
 program
   .command("verify")
