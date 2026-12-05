@@ -120,7 +120,8 @@ ai-memory init                  # cria .memory/ e instala hooks
 ai-memory ingest --since 7d     # extrai memórias de transcripts e git
 ai-memory verify --base main    # verifica só o que o diff tocou (exit 1 se houver stale)
 ai-memory compile --budget 1500 # injeta o bloco em CLAUDE.md e AGENTS.md
-ai-memory hook pre-edit         # entrada dos hooks do harness (stdin = JSON)
+ai-memory index                 # gera .memory/.index.json para o hook
+ai-memory-hook                  # hook pre-edit em Rust (stdin = JSON do harness)
 ai-memory promote <id>          # move de local para team
 ai-memory gc                    # funde memórias irmãs (diff para PR)
 ai-memory stats                 # métricas de uso e verificação
@@ -138,14 +139,15 @@ Monorepo pnpm com cinco pacotes:
 | [`packages/core`](packages/core) | schema (zod), store `.memory/`, relações e precedência, compile do bloco |
 | [`packages/verify`](packages/verify) | verificadores + cascata hash → checks → (LLM) |
 | [`packages/ingest`](packages/ingest) | parsers de transcript, detecção de sinais, destilação |
-| [`packages/cli`](packages/cli) | `ai-memory` (verify, compile, hook pre-edit, …) |
+| [`packages/cli`](packages/cli) | `ai-memory` (verify, compile, index, …) |
+| [`crates/hook`](crates/hook) | `ai-memory-hook`: hook pre-edit em Rust, lê só o índice |
 | [`packages/eval`](packages/eval) | harness de replay e métricas |
 
 O design completo está em [**docs/design.md**](docs/design.md).
 
 ## Desenvolvimento
 
-Requer **Node ≥ 20**.
+Requer **Node ≥ 20** e, para o hook, **Rust estável** (cargo).
 
 ```bash
 corepack enable
@@ -153,6 +155,8 @@ pnpm install
 pnpm test        # vitest
 pnpm typecheck   # tsc -b
 pnpm build
+cargo test      # crates/hook
+cargo build --release   # target/release/ai-memory-hook
 ```
 
 ## Status

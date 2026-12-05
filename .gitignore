@@ -3,3 +3,4 @@ dist/
 *.tsbuildinfo
 .memory/local/
 .memory/.index.json
+target/

@@ -3,9 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { Command } from "commander";
-import { compileBlock, injectBlock, lint, loadAll } from "@ai-memory/core";
+import { compileBlock, injectBlock, lint, loadAll, writeIndex } from "@ai-memory/core";
 import { runCascade } from "@ai-memory/verify";
-import { preEdit } from "./hook.js";
 
 const root = process.cwd();
 const program = new Command("ai-memory").description("Memória verificável para agentes de código");
@@ -40,6 +39,7 @@ program
       console.log(`${r.next.padEnd(8)} ${r.memory.meta.id}  ${why}`);
       if (r.next === "stale") stale++;
     }
+    await writeIndex(root, all);
     console.log(`${reports.length} verificadas, ${stale} stale`);
     if (stale) process.exitCode = 1;
   });
@@ -48,7 +48,9 @@ program
   .command("compile")
   .option("--budget <tokens>", "orçamento do bloco", "1500")
   .action(async (o: { budget: string }) => {
-    const block = compileBlock(await loadAll(root), { budgetTokens: Number(o.budget) });
+    const all = await loadAll(root);
+    await writeIndex(root, all);
+    const block = compileBlock(all, { budgetTokens: Number(o.budget) });
     for (const f of ["CLAUDE.md", "AGENTS.md"]) {
       const p = join(root, f);
       const cur = await readFile(p, "utf8").catch(() => "");
@@ -58,14 +60,10 @@ program
   });
 
 program
-  .command("hook <event>")
-  .description("entrada dos hooks do harness (stdin = JSON)")
-  .action(async (event: string) => {
-    if (event !== "pre-edit") return;
-    const chunks: Buffer[] = [];
-    for await (const c of process.stdin) chunks.push(c as Buffer);
-    const out = await preEdit(Buffer.concat(chunks).toString("utf8"), root);
-    if (out) process.stdout.write(out);
+  .command("index")
+  .description("gera .memory/.index.json, lido pelo binário ai-memory-hook (crates/hook)")
+  .action(async () => {
+    console.log(`atualizado ${await writeIndex(root, await loadAll(root))}`);
   });
 
 await program.parseAsync();

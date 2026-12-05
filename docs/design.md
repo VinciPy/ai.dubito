@@ -157,7 +157,7 @@ O extrator transforma sessões já gravadas em memórias candidatas com evidênc
 
 ## Saídas e contrato da CLI
 
-As saídas usam os canais nativos dos harnesses; o hook chama a CLI direto, porque um hook shell não chama MCP.
+As saídas usam os canais nativos dos harnesses; o hook chama um binário direto, porque um hook shell não chama MCP.
 
 **Bloco compilado.** `ai-memory compile` reescreve só o trecho entre `<!-- ai-memory:start -->` e `<!-- ai-memory:end -->` no CLAUDE.md e no AGENTS.md. O orçamento é rígido (padrão: 1.500 tokens), e as memórias são ordenadas por `score = confiança × verificada × log(1 + usos) × recência`. Entram só `convention`, `decision` e `env-fact` globais; o que tem âncora de path fica para o hook. Memórias `stale` e `suspect` nunca entram.
 
@@ -167,10 +167,10 @@ As saídas usam os canais nativos dos harnesses; o hook chama a CLI direto, porq
 
 ```bash
 # .claude/settings.json → hooks.PreToolUse, matcher "Edit|Write|MultiEdit"
-npx ai-memory hook pre-edit   # lê o JSON do hook no stdin
+ai-memory-hook               # binário Rust (crates/hook), lê o JSON do hook no stdin
 ```
 
-Contrato: entrada = o JSON do harness (`tool_name`, `tool_input.file_path`). Saída = até 5 memórias ativas cujas âncoras casam com o path, já resolvidas pela precedência (seção Relações entre memórias), em até 400 tokens, como contexto adicional. Latência alvo abaixo de 150 ms: um índice em `.memory/.index.json` (gitignored) evita ler todos os arquivos. Cada injeção é registrada para a métrica de uso.
+Contrato: entrada = o JSON do harness (`tool_name`, `tool_input.file_path`). Saída = até 5 memórias ativas cujas âncoras casam com o path, já resolvidas pela precedência (seção Relações entre memórias), em até 400 tokens, como contexto adicional. Latência alvo abaixo de 150 ms. O hook é um binário Rust (`crates/hook/src/hook.rs`) para não pagar a inicialização do Node a cada edição. Ele só lê `.memory/.index.json` (gitignored), gerado pelo TS em `ai-memory index`, `verify` e `compile`, com a linha e os tokens de cada memória já calculados. Sem índice, ou com `version` diferente, o hook não injeta nada. Cada injeção é registrada para a métrica de uso.
 
 **Comandos da CLI:**
 
@@ -182,7 +182,8 @@ Contrato: entrada = o JSON do harness (`tool_name`, `tool_input.file_path`). Sa�
 | `ai-memory verify [--base <ref>] [--llm] [--fix]` | cascata de verificação; sai com 1 se houver `stale` (CI) |
 | `ai-memory compile` | atualiza o bloco e as regras |
 | `ai-memory promote <id>` | move de local para team e prepara o diff |
-| `ai-memory hook pre-edit` | entrada do hook |
+| `ai-memory index` | gera `.memory/.index.json` para o hook |
+| `ai-memory-hook` | entrada do hook (binário Rust) |
 | `ai-memory stats` | métricas de uso e de verificação |
 
 ## Métricas e replay
@@ -218,8 +219,10 @@ ai.memory/
 │  ├─ core/        # schema (zod), store .memory/, índice, compile
 │  ├─ verify/      # verificadores + cascata (tree-sitter, ripgrep)
 │  ├─ ingest/      # parsers de transcript (claude, codex), sinais, destilação
-│  ├─ cli/         # comandos + entrada dos hooks
+│  ├─ cli/         # comandos
 │  └─ eval/        # replay harness e métricas
+├─ crates/
+│  └─ hook/        # ai-memory-hook (Rust): hook pre-edit, lê só o índice
 ├─ fixtures/       # transcripts anonimizados + repos de teste
 └─ docs/
 ```
