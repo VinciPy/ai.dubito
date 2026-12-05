@@ -163,4 +163,5 @@ cargo build --release   # target/release/ai-memory-hook
 
 > [!NOTE]
 > Projeto em fase inicial (**Fase 0/1**): esqueleto dos pacotes, schema, cascata de verificação e
-> parsers. Vários comandos da CLI (`init`, `ingest`, `add`, `promote`, `gc`, `stats`) ainda são stubs.
+> parsers. Todos os comandos da CLI funcionam; o `ingest` ainda gera candidatas por heurística
+> (a destilação com LLM vem na Fase 2) e o `stats` ainda não mostra uso do hook.
