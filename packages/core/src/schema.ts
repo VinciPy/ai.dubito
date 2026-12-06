@@ -22,13 +22,44 @@ export const CheckKind = z.enum([
   "symbol-signature",
   "grep",
   "command",
+  "data",
 ]);
 
-export const Check = z.object({
-  kind: CheckKind,
-  target: z.string(),
-  expect: z.unknown().optional(),
-});
+/** Expectativa numérica do check `data`, avaliada sobre a coluna `v`. */
+export const DataExpect = z
+  .object({
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    eq: z.number().optional(),
+    between: z.tuple([z.number(), z.number()]).optional(),
+  })
+  .refine((e) => Object.values(e).some((v) => v !== undefined), "expect precisa de ao menos um operador");
+
+export const Hysteresis = z
+  .object({ fail_below: z.number().optional(), fail_above: z.number().optional(), pass_above: z.number().optional(), pass_below: z.number().optional() })
+  .refine((h) => Object.values(h).some((v) => v !== undefined), "hysteresis vazia");
+
+/**
+ * Para `data`, `target` é o arquivo (ou glob) de dados versionado e `query`
+ * é um SQL sobre a tabela `source` que devolve uma linha com `v` e `n`.
+ */
+export const Check = z
+  .object({
+    kind: CheckKind,
+    target: z.string(),
+    expect: z.unknown().optional(),
+    query: z.string().optional(),
+    min_n: z.number().int().nonnegative().optional(),
+    hysteresis: Hysteresis.optional(),
+  })
+  .superRefine((c, ctx) => {
+    if (c.kind !== "data") return;
+    if (!c.query) ctx.addIssue({ code: "custom", path: ["query"], message: "check data precisa de query" });
+    const e = DataExpect.safeParse(c.expect);
+    if (!e.success) ctx.addIssue({ code: "custom", path: ["expect"], message: "check data precisa de expect { gt|gte|lt|lte|eq|between }" });
+  });
 
 export const Evidence = z.object({
   source: z.enum(["transcript", "git", "pr-review", "ci", "manual"]),
@@ -64,6 +95,8 @@ export const Frontmatter = z.object({
 export type Frontmatter = z.infer<typeof Frontmatter>;
 export type Anchor = z.infer<typeof Anchor>;
 export type Check = z.infer<typeof Check>;
+export type DataExpect = z.infer<typeof DataExpect>;
+export type Hysteresis = z.infer<typeof Hysteresis>;
 
 export interface Memory {
   meta: Frontmatter;

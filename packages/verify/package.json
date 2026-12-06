@@ -4,7 +4,12 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  
-  "scripts": { "build": "tsc -b" },
-  "dependencies": { "@ai-memory/core": "workspace:*", "fast-glob": "^3.3.2" }
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@ai-memory/core": "workspace:*",
+    "@duckdb/node-api": "2.0.1-r.1",
+    "fast-glob": "^3.3.2"
+  }
 }
