@@ -21,7 +21,7 @@ export const Distilled = z.object({
     .max(5)
     .default([]),
   checks: z
-    .array(z.object({ kind: CheckKind.exclude(["command"]), target: z.string(), expect: z.unknown().optional() }))
+    .array(z.object({ kind: CheckKind.exclude(["command", "data"]), target: z.string(), expect: z.unknown().optional() }))
     .max(3)
     .default([]),
 });

@@ -124,6 +124,7 @@ Um verificador responde "este fato ainda é verdadeiro?" sem LLM, em milissegund
 | `symbol-signature` | A assinatura é a esperada? | tree-sitter, compara parâmetros e retorno normalizados | \~20 ms |
 | `grep` | O padrão (não) aparece em tal glob? | ripgrep | \~50 ms |
 | `command` (opt-in) | `pnpm lint --help` sai com 0? | subprocess com timeout e sandbox | 100 ms+ |
+| `data` (protótipo) | A afirmação empírica ainda vale nos dados? ("teste X é instável") | SQL (DuckDB) sobre arquivo versionado, com `min_n` e histerese. Ver [proposta-check-data.md](proposta-check-data.md) | \~50–200 ms |
 
 **Algoritmo em cascata, a cada commit ou PR:**
 

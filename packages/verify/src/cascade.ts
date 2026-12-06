@@ -4,6 +4,7 @@ import { jsonPath } from "./checks/jsonPath.js";
 import { grep } from "./checks/grep.js";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { command } from "./checks/command.js";
+import { data, matchesGlob } from "./checks/data.js";
 import { hashAnchor } from "./hash.js";
 import type { Ctx, Verifier, VerifyReport } from "./types.js";
 
@@ -14,6 +15,7 @@ const verifiers: Record<Check["kind"], Verifier> = {
   "symbol-exists": symbolExists,
   "symbol-signature": symbolSignature,
   command,
+  data,
   // anchor-hash é tratado como etapa de frescor, não como check declarado.
   "anchor-hash": async () => ({ outcome: "unknown" }),
 };
@@ -28,7 +30,11 @@ export function selectMemories(all: Memory[], changed?: Set<string>): Memory[] {
   return all.filter((m) => {
     if (m.meta.status === "superseded") return false;
     const anchored = m.meta.anchors.some((a) => "path" in a && changed.has(a.path));
-    const checked = m.meta.checks.some((c) => changed.has(c.target.split(/#|::/)[0]!));
+    const checked = m.meta.checks.some((c) =>
+      c.kind === "data"
+        ? [...changed].some((p) => matchesGlob(c.target, p)) // o dado também dispara reverificação
+        : changed.has(c.target.split(/#|::/)[0]!),
+    );
     return anchored || checked;
   });
 }
