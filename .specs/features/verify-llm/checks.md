@@ -49,7 +49,7 @@ Proof: run unit | ✓ packages/cli/src/verify.test.ts > verify --llm > com --fix
 
 ### S3 - falhas não derrubam o verify
 
-**C12** - `--llm` sem provider e sem `AI_MEMORY_LLM` sai com código 2, mensagem cita `AI_MEMORY_LLM` e nenhuma memória é verificada (AC 10)
+**C12** - `--llm` sem provider e sem `DUBITO_LLM` sai com código 2, mensagem cita `DUBITO_LLM` e nenhuma memória é verificada (AC 10)
 Proof: run unit | ✓ packages/cli/src/verify.test.ts > verify --llm > sem LLM configurado sai com 2 antes de verificar
 
 **C13** - Erro do LLM numa memória: ela fica `suspect` com aviso, a outra é julgada, exit code 0 (AC 11)
@@ -82,7 +82,7 @@ Proof: run unit | ✓ packages/verify/src/llm.test.ts > prompt > arquivo longo �
 
 | Set (size) | Member -> proof | Unproven |
 | --- | --- | --- |
-| `ai-memory verify --llm` exit codes (3) | `0` C13 · `1` C14 · `2` C12 | - |
+| `dubito verify --llm` exit codes (3) | `0` C13 · `1` C14 · `2` C12 | - |
 | veredictos (3) | `still-true` C5 · `false` C6 · `rewrite` C7 | - |
 | respostas inválidas, AC 6 (5 examples) | não JSON C8 · verdict desconhecido C8 · rewrite sem text C8 · rewrite text vazio C8 · cerca markdown aceita C8 | - |
 | seleção, AC 1 + 7 (4 examples) | suspect nova C1 · active com pass C1 · suspect antiga C2 · sem âncora path C9 | - |

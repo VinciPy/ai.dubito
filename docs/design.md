@@ -1,13 +1,13 @@
-# ai.memory — Design Doc
+# dubito — Design Doc
 
 Nov 28, 2026 · @Vinicius
 
 ## Resumo e posicionamento
 
-ai.memory é uma camada de memória open source para agentes de código (Claude Code e Codex) que guarda memórias como markdown dentro do repo. A infraestrutura (store, bloco compilado, hooks) é deliberadamente simples. A profundidade técnica fica em dois pontos que nenhum projeto analisado cobre:
+dubito é uma camada de memória open source para agentes de código (Claude Code e Codex) que guarda memórias como markdown dentro do repo. A infraestrutura (store, bloco compilado, hooks) é deliberadamente simples. A profundidade técnica fica em dois pontos que nenhum projeto analisado cobre:
 
-1. **Verificação de verdade, não só de frescor.** Os concorrentes detectam que "o código ancorado mudou". O ai.memory checa se o fato ainda é verdadeiro, com verificadores determinísticos por tipo de fato (o script existe no `package.json`? a função ainda tem essa assinatura?) numa cascata do mais barato ao LLM.
-2. **Mineração de transcripts e correções.** Os harnesses já gravam transcripts em disco, mas ninguém os lê. O ai.memory extrai correções do usuário, reverts e tentativas que falharam, e cada memória sai com evidência apontando para a linha do transcript e o commit.
+1. **Verificação de verdade, não só de frescor.** Os concorrentes detectam que "o código ancorado mudou". O dubito checa se o fato ainda é verdadeiro, com verificadores determinísticos por tipo de fato (o script existe no `package.json`? a função ainda tem essa assinatura?) numa cascata do mais barato ao LLM.
+2. **Mineração de transcripts e correções.** Os harnesses já gravam transcripts em disco, mas ninguém os lê. O dubito extrai correções do usuário, reverts e tentativas que falharam, e cada memória sai com evidência apontando para a linha do transcript e o commit.
 
 Objetivo pessoal: um projeto com profundidade técnica real e números medidos em repos reais, sem pretensão de revolucionar a área.
 
@@ -22,13 +22,13 @@ Todos os concorrentes checam frescor e nenhum checa verdade. Só o memory-lab pa
 | [anchored-memory](https://github.com/HT0710/anchored-memory) | experimental, 0 ⭐, Python | local, gitignored | path, `file::símbolo` (só Python) | mudança de código | Não (admite) | agente + hook PostToolUse | hook PreToolUse |
 | [memory-lab](https://github.com/yaodiff/memory-lab) | ensaios + bench, 1 ⭐ | não informado | proveniência por frase | resfriamento por idade/uso | Não | correções humanas | busca |
 | [Copilot Memory](https://docs.github.com/en/copilot/concepts/agents/copilot-memory) | produto GitHub | servidor GitHub | "citações" (sem detalhe) | o modelo julga, expira em 90 dias | Julgamento, sem garantia | agente durante o trabalho, PRs fechados | contexto interno |
-| **ai.memory** | — | `.memory/` md: time commitado, pessoal local | path + símbolo + hash de conteúdo | hash → verificadores → LLM | **Sim, por tipo de fato** | **transcripts** + git + CI + reverts | bloco, `.claude/rules`, skills, hooks |
+| **dubito** | — | `.memory/` md: time commitado, pessoal local | path + símbolo + hash de conteúdo | hash → verificadores → LLM | **Sim, por tipo de fato** | **transcripts** + git + CI + reverts | bloco, `.claude/rules`, skills, hooks |
 
 Lições aproveitadas: hash de conteúdo em vez de SHA (squash e rebase reescrevem histórico, agentlore); `supersedes` em vez de apagar (agentlore, projectmem); replay cortado antes da correção (memory-lab); rejeitar segredos na escrita (Copilot).
 
 ## Escopo do MVP
 
-O MVP é uma CLI em TypeScript (`npx ai-memory`) que cobre Claude Code e Codex, com os verificadores e o extrator como núcleo.
+O MVP é uma CLI em TypeScript (`npx dubito`) que cobre Claude Code e Codex, com os verificadores e o extrator como núcleo.
 
 **Dentro:**
 
@@ -37,7 +37,7 @@ O MVP é uma CLI em TypeScript (`npx ai-memory`) que cobre Claude Code e Codex, 
 - Extrator de transcripts do Claude Code (`~/.claude/projects/*/*.jsonl`); Codex na sequência.
 - Sinais de git: reverts e commits do tipo "fix" logo após uma sessão do agente.
 - Saídas: bloco gerenciado no CLAUDE.md/AGENTS.md e hook PreToolUse que injeta memórias por path.
-- `ai-memory verify` para rodar em pre-commit e CI.
+- `dubito verify` para rodar em pre-commit e CI.
 - Harness de replay em 2 ou 3 repos reais.
 
 **Fora do MVP (não-objetivos):**
@@ -109,7 +109,7 @@ Memórias se relacionam por três campos do frontmatter e por uma regra fixa de 
 - Candidata mais específica que a memória que contradiz: entra com `overrides` apontando para ela. Assim "vitest em `packages/web/**`" vira exceção à regra global "testes com jest", e não erro.
 - Mesmo escopo: entra como `suspect` e sai no relatório para um humano decidir qual fica.
 
-**Fusão.** O `ai-memory gc` junta memórias do mesmo tipo com âncoras irmãs e texto parecido numa só, com glob mais amplo e as evidências somadas; a nova lista as antigas em `supersedes`. Sai como diff para PR e é uma versão mínima do dream da Fase 3.
+**Fusão.** O `dubito gc` junta memórias do mesmo tipo com âncoras irmãs e texto parecido numa só, com glob mais amplo e as evidências somadas; a nova lista as antigas em `supersedes`. Sai como diff para PR e é uma versão mínima do dream da Fase 3.
 
 ## Verificadores
 
@@ -150,7 +150,7 @@ O extrator transforma sessões já gravadas em memórias candidatas com evidênc
 3. **Destilação (LLM):** para cada sinal, uma janela de cerca de 6 turnos vai para o modelo com um schema de saída fixo (tipo, texto, por quê, âncoras sugeridas, checks sugeridos). Nada de transcript inteiro.
 4. **Dedup e gravação:** a candidata é comparada com as memórias existentes (mesma âncora + similaridade lexical). Se repete, incrementa a confiança e acrescenta evidência. Se é nova, entra em `.memory/local/` com `status: active` e `confidence` baixa. Antes de gravar, a candidata passa pela detecção de conflito (seção Relações entre memórias).
 
-**Promoção para o time:** uma memória local vira candidata a `team` quando aparece em 2 sessões diferentes ou tem evidência de git. `ai-memory promote` abre um diff para PR, e um humano sempre revisa.
+**Promoção para o time:** uma memória local vira candidata a `team` quando aparece em 2 sessões diferentes ou tem evidência de git. `dubito promote` abre um diff para PR, e um humano sempre revisa.
 
 **Avaliação do extrator (Fase 0):** rotular à mão cerca de 200 sinais tirados dos seus próprios transcripts e medir precisão e recall do estágio 2 e a utilidade do estágio 3. Meta para seguir em frente: precisão de pelo menos 0,7 no estágio 2.
 
@@ -160,7 +160,7 @@ O extrator transforma sessões já gravadas em memórias candidatas com evidênc
 
 As saídas usam os canais nativos dos harnesses; o hook chama um binário direto, porque um hook shell não chama MCP.
 
-**Bloco compilado.** `ai-memory compile` reescreve só o trecho entre `<!-- ai-memory:start -->` e `<!-- ai-memory:end -->` no CLAUDE.md e no AGENTS.md. O orçamento é rígido (padrão: 1.500 tokens), e as memórias são ordenadas por `score = confiança × verificada × log(1 + usos) × recência`. Entram só `convention`, `decision` e `env-fact` globais; o que tem âncora de path fica para o hook. Memórias `stale` e `suspect` nunca entram.
+**Bloco compilado.** `dubito compile` reescreve só o trecho entre `<!-- dubito:start -->` e `<!-- dubito:end -->` no CLAUDE.md e no AGENTS.md. O orçamento é rígido (padrão: 1.500 tokens), e as memórias são ordenadas por `score = confiança × verificada × log(1 + usos) × recência`. Entram só `convention`, `decision` e `env-fact` globais; o que tem âncora de path fica para o hook. Memórias `stale` e `suspect` nunca entram.
 
 **Regras por path.** Opcionalmente, gera `.claude/rules/<area>.md` com o frontmatter `paths:` para cada glob com 3 ou mais memórias.
 
@@ -168,24 +168,24 @@ As saídas usam os canais nativos dos harnesses; o hook chama um binário direto
 
 ```bash
 # .claude/settings.json → hooks.PreToolUse, matcher "Edit|Write|MultiEdit"
-ai-memory-hook               # binário Rust (crates/hook), lê o JSON do hook no stdin
+dubito-hook               # binário Rust (crates/hook), lê o JSON do hook no stdin
 ```
 
-Contrato: entrada = o JSON do harness (`tool_name`, `tool_input.file_path`). Saída = até 5 memórias ativas cujas âncoras casam com o path, já resolvidas pela precedência (seção Relações entre memórias), em até 400 tokens, como contexto adicional. Latência alvo abaixo de 150 ms. O hook é um binário Rust (`crates/hook/src/hook.rs`) para não pagar a inicialização do Node a cada edição. Ele só lê `.memory/.index.json` (gitignored), gerado pelo TS em `ai-memory index`, `verify` e `compile`, com a linha e os tokens de cada memória já calculados. Sem índice, ou com `version` diferente, o hook não injeta nada. Cada injeção é registrada para a métrica de uso.
+Contrato: entrada = o JSON do harness (`tool_name`, `tool_input.file_path`). Saída = até 5 memórias ativas cujas âncoras casam com o path, já resolvidas pela precedência (seção Relações entre memórias), em até 400 tokens, como contexto adicional. Latência alvo abaixo de 150 ms. O hook é um binário Rust (`crates/hook/src/hook.rs`) para não pagar a inicialização do Node a cada edição. Ele só lê `.memory/.index.json` (gitignored), gerado pelo TS em `dubito index`, `verify` e `compile`, com a linha e os tokens de cada memória já calculados. Sem índice, ou com `version` diferente, o hook não injeta nada. Cada injeção é registrada para a métrica de uso.
 
 **Comandos da CLI:**
 
 | Comando | O que faz |
 | --- | --- |
-| `ai-memory init` | cria `.memory/`, `.gitignore` e instala hooks (Claude Code, Codex, git) |
-| `ai-memory ingest [--since 7d]` | roda o extrator sobre transcripts e git |
-| `ai-memory add <tipo>` | cria uma memória manualmente, com âncora e hash automáticos |
-| `ai-memory verify [--base <ref>] [--llm] [--fix]` | cascata de verificação; sai com 1 se houver `stale` (CI) |
-| `ai-memory compile` | atualiza o bloco e as regras |
-| `ai-memory promote <id>` | move de local para team e prepara o diff |
-| `ai-memory index` | gera `.memory/.index.json` para o hook |
-| `ai-memory-hook` | entrada do hook (binário Rust) |
-| `ai-memory stats` | métricas de uso e de verificação |
+| `dubito init` | cria `.memory/`, `.gitignore` e instala hooks (Claude Code, Codex, git) |
+| `dubito ingest [--since 7d]` | roda o extrator sobre transcripts e git |
+| `dubito add <tipo>` | cria uma memória manualmente, com âncora e hash automáticos |
+| `dubito verify [--base <ref>] [--llm] [--fix]` | cascata de verificação; sai com 1 se houver `stale` (CI) |
+| `dubito compile` | atualiza o bloco e as regras |
+| `dubito promote <id>` | move de local para team e prepara o diff |
+| `dubito index` | gera `.memory/.index.json` para o hook |
+| `dubito-hook` | entrada do hook (binário Rust) |
+| `dubito stats` | métricas de uso e de verificação |
 
 ## Métricas e replay
 
@@ -215,7 +215,7 @@ O cuidado principal é o vazamento: as memórias usadas no replay precisam ter `
 **Estrutura (monorepo pnpm, TypeScript, Node 20+):**
 
 ```text
-ai.memory/
+dubito/
 ├─ packages/
 │  ├─ core/        # schema (zod), store .memory/, índice, compile
 │  ├─ verify/      # verificadores + cascata (tree-sitter, ripgrep)
@@ -223,7 +223,7 @@ ai.memory/
 │  ├─ cli/         # comandos
 │  └─ eval/        # replay harness e métricas
 ├─ crates/
-│  └─ hook/        # ai-memory-hook (Rust): hook pre-edit, lê só o índice
+│  └─ hook/        # dubito-hook (Rust): hook pre-edit, lê só o índice
 ├─ fixtures/       # transcripts anonimizados + repos de teste
 └─ docs/
 ```
@@ -250,4 +250,4 @@ ai.memory/
 
 - Quais 2 ou 3 repos reais entram no replay?
 - O LLM da destilação é local, via API ou configurável desde o início?
-- O nome do pacote no npm (`ai-memory` pode estar ocupado).
+- O nome do pacote no npm (`dubito` pode estar ocupado).

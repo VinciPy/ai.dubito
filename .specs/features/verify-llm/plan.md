@@ -12,18 +12,18 @@ de receber memórias boas, e o mantenedor, que precisa revisar cada `suspect` à
 cascata em `docs/design.md` descreve o comportamento esperado. Não há números de quantas memórias
 estão `suspect` hoje.
 
-Quando isso entrar, `ai-memory verify --llm` mostra, para cada memória `suspect`, o veredicto do
+Quando isso entrar, `dubito verify --llm` mostra, para cada memória `suspect`, o veredicto do
 LLM e o diff que ele propõe em `.memory/`; com `--fix` o diff é gravado e vai para o PR.
 
 ## Shape
 
 Reusa o cliente de LLM do `ingest` (`llmClient`, `llmConfigFromEnv`, tipo `Complete`) injetado na
-cascata, sem que `@ai-memory/verify` dependa de `@ai-memory/ingest`. As regras (quais memórias vão
+cascata, sem que `@dubito/verify` dependa de `@dubito/ingest`. As regras (quais memórias vão
 ao LLM, parse do veredicto, efeito de cada veredicto, diff) ficam em `packages/verify`, testadas
 com um `Complete` falso.
 
-1. `ai-memory verify --llm [provider[:model]]` -> `cli/index.ts` (exists) - resolve o LLM
-   (flag ou `AI_MEMORY_LLM`); sem config, exit 2 antes de verificar
+1. `dubito verify --llm [provider[:model]]` -> `cli/index.ts` (exists) - resolve o LLM
+   (flag ou `DUBITO_LLM`); sem config, exit 2 antes de verificar
 2. `runCascade` (exists) - produz os `VerifyReport` como hoje
 3. judge LLM (new) - para cada report com `next = suspect` e âncora `path`: monta o
    prompt (texto da memória, `git diff <verified.commit> -- <paths>` quando há `verified`, código
@@ -75,7 +75,7 @@ stateDiagram-v2
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `ai-memory verify --llm [provider[:model]]` | `--base`, `--fix`; `AI_MEMORY_LLM`, `ANTHROPIC_API_KEY`/`OLLAMA_HOST` | por memória julgada: `llm      <id>  <verdict>: <reason>` e o diff unificado (sem `--fix`) | `0`; `1` se alguma memória termina `stale`; `2` se não há LLM configurado | quem roda o CLI no repo |
+| `dubito verify --llm [provider[:model]]` | `--base`, `--fix`; `DUBITO_LLM`, `ANTHROPIC_API_KEY`/`OLLAMA_HOST` | por memória julgada: `llm      <id>  <verdict>: <reason>` e o diff unificado (sem `--fix`) | `0`; `1` se alguma memória termina `stale`; `2` se não há LLM configurado | quem roda o CLI no repo |
 
 ## Landing
 
@@ -120,8 +120,8 @@ stateDiagram-v2
 
 **Acceptance Criteria**
 
-10. IF `--llm` é passado sem provider e `AI_MEMORY_LLM` não está definido THEN o sistema SHALL sair
-    com código 2 antes de verificar, com mensagem citando `AI_MEMORY_LLM`
+10. IF `--llm` é passado sem provider e `DUBITO_LLM` não está definido THEN o sistema SHALL sair
+    com código 2 antes de verificar, com mensagem citando `DUBITO_LLM`
 11. IF a chamada ao LLM lança erro para uma memória THEN o sistema SHALL manter essa memória `suspect`,
     imprimir um aviso e julgar as demais; o exit code SHALL não mudar por causa disso
 12. WHEN o LLM responde `false` para alguma memória THEN o exit code SHALL ser 1, como para qualquer `stale`
@@ -143,7 +143,7 @@ stateDiagram-v2
 | LLM ausente ou falhando | sem config: exit 2 antes de verificar; falha numa memória: ela fica suspect, aviso, as outras seguem, exit code não muda por isso | user: "Avisa e segue (Recomendado)" | y |
 | Quais memórias o LLM julga | toda memória cujo próximo status é suspect, inclusive as que já estavam suspect | user: "Todas suspect (Recomendado)" | y |
 | Efeito dos veredictos | still-true → active + hashes; false → stale com motivo; rewrite → texto novo + hashes + active; todos `verified.by: llm` | user: "opção 1, mapa direto" | y |
-| `--llm` aceita valor | `--llm [provider[:model]]`, padrão `AI_MEMORY_LLM`, igual ao `ingest` | consistência entre comandos | n |
+| `--llm` aceita valor | `--llm [provider[:model]]`, padrão `DUBITO_LLM`, igual ao `ingest` | consistência entre comandos | n |
 | Memória sem `verified.commit` | prompt sem diff, só texto e código atual | não há base para o diff | n |
 | Diff sem dependência nova | diff de linhas próprio, arquivos de memória são pequenos | evita dependência (seria um door) | n |
 
