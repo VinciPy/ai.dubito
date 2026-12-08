@@ -31,7 +31,7 @@ costuma estar desatualizada sem ninguém perceber. O `ai.memory` resolve isso co
 
 ### Verificação de verdade, não só de frescor
 
-Cada memória declara **checks determinísticos** (`json-path`, `grep`, `path-exists`, `command`, `data`…).
+Cada memória declara **checks determinísticos** (`json-path`, `grep`, `path-exists`, `data`…).
 Quando o código ancorado muda, a CLI diz *por que* a memória ficou falsa:
 
 ```text
@@ -75,8 +75,8 @@ flowchart LR
 1. **Ingest** — transcripts e histórico do git viram memórias candidatas.
 2. **Store** — tudo vive em `.memory/` como markdown com frontmatter, revisável em PR.
 3. **Verify** — cascata barata→cara: hash do código ancorado → checks determinísticos → LLM (opcional).
-4. **Compile** — as memórias ativas viram um bloco enxuto (com orçamento de tokens) em `CLAUDE.md` e `AGENTS.md`.
    Memórias empíricas ("esse teste é instável") usam o check `data`, que roda SQL sobre um CSV/JSON/Parquet/JUnit versionado.
+4. **Compile** — as memórias ativas viram um bloco enxuto (com orçamento de tokens) em `CLAUDE.md` e `AGENTS.md`.
 5. **Hook** — antes de uma edição, o agente recebe as memórias relevantes ao arquivo tocado.
 
 ## Formato de uma memória
@@ -121,19 +121,20 @@ de float causou diferença de centavos na fatura (revert 4a7c21e).
 | `kind` | Verifica | Status |
 | --- | --- | --- |
 | `path-exists` | arquivo/pasta existe | ✅ |
-| `anchor-hash` | conteúdo ancorado não mudou | ✅ |
-| `json-path` | valor em JSON/YAML (`package.json#scripts.test`) | ✅ |
+| `json-path` | valor em JSON (`package.json#scripts.test`) | ✅ |
 | `grep` | padrão presente/ausente num glob | ✅ |
-| `command` | comando sai com o código esperado | ✅ |
+| `command` | comando sai com o código esperado | 🚧 desabilitado, devolve `unknown` |
 | `data` | consulta SQL sobre dado versionado, com `min_n` e histerese ([proposta](docs/proposta-check-data.md)) | ✅ |
 | `symbol-exists` / `symbol-signature` | símbolo e assinatura via tree-sitter | 🚧 devolve `unknown` |
+
+O frescor não é um check: cada `anchors[].hash` guarda o hash do código ancorado, e o `verify` só roda os checks quando ele muda.
 
 ## CLI
 
 ```bash
 ai-memory init                  # cria .memory/ e instala hooks
 ai-memory ingest --since 7d     # extrai memórias de transcripts e git (--llm, --dry-run)
-ai-memory add gotcha --text "…" --anchor src/x.ts --check grep:"src/**:::number=absent"
+ai-memory add gotcha --text "…" --anchor src/x.ts --check grep:"src/**:::\s*number\b=absent"
 ai-memory verify --base main    # verifica só o que o diff tocou (exit 1 se houver stale)
 ai-memory verify --llm --fix    # julga os suspect com LLM e grava status/hashes
 ai-memory compile --budget 1500 # injeta o bloco em CLAUDE.md e AGENTS.md
@@ -185,10 +186,10 @@ Projeto na **Fase 2** do [roadmap](docs/design.md#repositório-roadmap-e-riscos)
 | 0 | parser do Claude Code, detector de sinais | ✅ |
 | 1 | `core`, `verify` (`path-exists`, `anchor-hash`, `json-path`, `grep`), `compile`, `init`, CLI completa | ✅ |
 | 2 | destilação com LLM (Anthropic/Ollama, com fallback heurístico) | ✅ |
-| 2 | parser do Codex | ✅ |
+| 2 | parser do Codex | ⏳ |
 | 2 | hook pre-edit em Rust | ✅ |
 | 2 | check `data` + adaptador JUnit, `verify --llm` e `--fix` | ✅ |
 | 2 | `symbol-*` com tree-sitter (TS/JS, Python) | 🚧 próximo |
-| 2 | `verify` no CI (workflow pronto) | ⏳ |
+| 2 | `verify` no CI (workflow a fazer) | ⏳ |
 | 2 | uso do hook no `stats` | ⏳ |
 | 3 | harness de replay (`packages/eval`), números no README, dream via PR, MCP de busca | ⏳ |
