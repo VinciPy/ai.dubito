@@ -6,6 +6,7 @@ import { Check, parseMemory, type Memory } from "@ai-memory/core";
 import { selectMemories, verifyMemory } from "./cascade.js";
 import { data, judge, matchesGlob } from "./checks/data.js";
 import { parseJUnit } from "./checks/junit.js";
+import { hashSource } from "./hash.js";
 
 const fixtures = resolve(__dirname, "../../../fixtures/data-check");
 
@@ -99,5 +100,23 @@ describe("check data: JUnit XML", () => {
     expect(runs.outcome).toBe("pass");
     const errs = await data(q("select sum(error) as v, count(*) as n from source where name = 'test_cart'"), { root });
     expect(errs.outcome).toBe("pass");
+  });
+});
+
+describe("check data: hash da fonte", () => {
+  it("dado mudado sem check decisivo → suspect", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-hash-"));
+    await writeFile(join(root, "r.csv"), "x\n1\n");
+    const h = await hashSource(root, "r.csv");
+    expect(h).toMatch(/^sha256:/);
+    expect(await hashSource(root, "nada.csv")).toBeNull();
+    const m = await fixtureMemory();
+    // min_n alto → check unknown; só o hash decide
+    m.meta.checks = [Check.parse({ ...chk({ min_n: 99 }), hash: h })];
+    expect((await verifyMemory(m, { root })).hashChanged).toBe(false);
+    await writeFile(join(root, "r.csv"), "x\n0\n");
+    const r = await verifyMemory(m, { root });
+    expect(r.hashChanged).toBe(true);
+    expect(r.next).toBe("suspect");
   });
 });

@@ -69,7 +69,7 @@ program
     let stale = 0;
     for (const r of reports) {
       if (r.next === r.memory.meta.status && r.next === "active") continue;
-      const why = r.results.find((x) => x.result.outcome === "fail")?.result.reason ?? (r.hashChanged ? "código ancorado mudou" : "");
+      const why = r.results.find((x) => x.result.outcome === "fail")?.result.reason ?? (r.hashChanged ? "âncora ou dado mudou" : "");
       console.log(`${r.next.padEnd(8)} ${r.memory.meta.id}  ${why}`);
       if (r.next === "stale") stale++;
     }

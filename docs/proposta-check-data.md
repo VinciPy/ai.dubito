@@ -1,6 +1,6 @@
 # Proposta: verificador `data` (memórias empíricas)
 
-Status: protótipo implementado (`packages/verify/src/checks/data.ts`). Adaptador JUnit em `checks/junit.ts`. Falta incluir os arquivos de `source` no `anchor-hash`.
+Status: implementado (`packages/verify/src/checks/data.ts`, adaptador JUnit em `checks/junit.ts`). O hash da fonte fica em `checks[].hash` e marca a memória como `suspect` quando o dado muda sem check decisivo; ainda não há comando que grave esse hash automaticamente.
 
 ## Problema
 

@@ -5,7 +5,7 @@ import { grep } from "./checks/grep.js";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { command } from "./checks/command.js";
 import { data, matchesGlob } from "./checks/data.js";
-import { hashAnchor } from "./hash.js";
+import { hashAnchor, hashSource } from "./hash.js";
 import type { Ctx, Verifier, VerifyReport } from "./types.js";
 
 const verifiers: Record<Check["kind"], Verifier> = {
@@ -46,6 +46,11 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
     if (!("path" in a) || !a.hash) continue;
     const now = await hashAnchor(ctx.root, a.path, a.symbol);
     if (now !== a.hash) hashChanged = true;
+  }
+  // Para memórias empíricas, o dado é a âncora.
+  for (const c of m.meta.checks) {
+    if (c.kind !== "data" || !c.hash) continue;
+    if ((await hashSource(ctx.root, c.target)) !== c.hash) hashChanged = true;
   }
 
   // 2. Verdade: roda os checks declarados.
