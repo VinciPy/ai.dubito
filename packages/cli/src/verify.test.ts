@@ -69,14 +69,14 @@ describe("verify --llm", () => {
   });
   it("sem LLM configurado sai com 2 antes de verificar", async () => {
     const root = await repo("m");
-    const prev = process.env.AI_MEMORY_LLM;
-    delete process.env.AI_MEMORY_LLM;
+    const prev = process.env.DUBITO_LLM;
+    delete process.env.DUBITO_LLM;
     try {
       expect(await verifyCmd(root, { llm: true })).toBe(2);
     } finally {
-      if (prev !== undefined) process.env.AI_MEMORY_LLM = prev;
+      if (prev !== undefined) process.env.DUBITO_LLM = prev;
     }
-    expect(err.join("\n")).toContain("AI_MEMORY_LLM");
+    expect(err.join("\n")).toContain("DUBITO_LLM");
     expect(out.join("\n")).not.toMatch(/verificadas|suspect/);
   });
   it("erro do LLM numa memória não impede as outras e sai com 0", async () => {

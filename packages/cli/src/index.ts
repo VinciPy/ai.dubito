@@ -25,7 +25,7 @@ program
   .option("--since <dur>", "janela (12h, 7d, 2w)", "7d")
   .option("--dir <path>", "pasta dos transcripts (padrão: ~/.claude/projects/<repo>)")
   .option("--dry-run", "só mostra o que seria gravado")
-  .option("--llm <provider[:model]>", "destila com LLM: anthropic | ollama (padrão: $AI_MEMORY_LLM)")
+  .option("--llm <provider[:model]>", "destila com LLM: anthropic | ollama (padrão: $DUBITO_LLM)")
   .description("extrai memórias de transcripts e git")
   .action(run((o: IngestOpts) => ingest(root, o)));
 program
@@ -55,7 +55,7 @@ program.command("stats").description("métricas de uso e verificação").action(
 program
   .command("verify")
   .option("--base <ref>", "verifica só o que o diff desde <ref> tocou")
-  .option("--llm [provider[:model]]", "julga os suspect com LLM: anthropic | ollama (padrão: $AI_MEMORY_LLM)")
+  .option("--llm [provider[:model]]", "julga os suspect com LLM: anthropic | ollama (padrão: $DUBITO_LLM)")
   .option("--fix", "grava o diff em .memory/")
   .action(
     run(async (o: VerifyOpts) => {

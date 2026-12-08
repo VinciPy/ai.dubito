@@ -1,7 +1,7 @@
 import type { Memory } from "./schema.js";
 
-export const START = "<!-- ai-memory:start -->";
-export const END = "<!-- ai-memory:end -->";
+export const START = "<!-- dubito:start -->";
+export const END = "<!-- dubito:end -->";
 
 /** Aproximação barata; trocar por um tokenizer se o orçamento ficar apertado. */
 export const approxTokens = (s: string) => Math.ceil(s.length / 4);
@@ -40,7 +40,7 @@ export function compileBlock(all: Memory[], opts: CompileOptions = {}): string {
     lines.push(line);
     used += t;
   }
-  return [START, "## Memória do projeto (gerado por ai-memory, não edite)", "", ...lines, END].join("\n");
+  return [START, "## Memória do projeto (gerado por dubito, não edite)", "", ...lines, END].join("\n");
 }
 
 /** Substitui só o bloco gerenciado; acrescenta no fim se ainda não existir. */

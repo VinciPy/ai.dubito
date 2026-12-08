@@ -275,7 +275,7 @@ export interface IngestOpts {
   since: string;
   dryRun?: boolean;
   dir?: string;
-  /** `anthropic|ollama[:modelo]`; padrão: `AI_MEMORY_LLM`. */
+  /** `anthropic|ollama[:modelo]`; padrão: `DUBITO_LLM`. */
   llm?: string;
   /** Para testes. */
   complete?: Complete;
@@ -295,7 +295,7 @@ export async function ingest(root: string, o: IngestOpts): Promise<void> {
     return;
   }
 
-  const cfg = llmConfigFromEnv(o.llm ?? process.env.AI_MEMORY_LLM);
+  const cfg = llmConfigFromEnv(o.llm ?? process.env.DUBITO_LLM);
   const complete = o.complete ?? (cfg ? llmClient(cfg) : undefined);
   let discarded = 0;
   let llmErrors = 0;
@@ -404,7 +404,7 @@ export async function stats(root: string): Promise<void> {
 export interface VerifyOpts {
   base?: string;
   fix?: boolean;
-  /** `true` (flag sem valor) usa `AI_MEMORY_LLM`; string é `provider[:model]`. */
+  /** `true` (flag sem valor) usa `DUBITO_LLM`; string é `provider[:model]`. */
   llm?: boolean | string;
 }
 
@@ -412,9 +412,9 @@ export interface VerifyOpts {
 export async function verifyCmd(root: string, o: VerifyOpts, deps: { complete?: JudgeComplete } = {}): Promise<number> {
   let complete = deps.complete;
   if (o.llm && !complete) {
-    const cfg = llmConfigFromEnv(typeof o.llm === "string" ? o.llm : process.env.AI_MEMORY_LLM);
+    const cfg = llmConfigFromEnv(typeof o.llm === "string" ? o.llm : process.env.DUBITO_LLM);
     if (!cfg) {
-      console.error("dubito: --llm sem provedor; passe --llm anthropic|ollama[:modelo] ou defina AI_MEMORY_LLM");
+      console.error("dubito: --llm sem provedor; passe --llm anthropic|ollama[:modelo] ou defina DUBITO_LLM");
       return 2;
     }
     complete = llmClient(cfg);

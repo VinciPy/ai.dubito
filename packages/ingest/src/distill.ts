@@ -132,8 +132,8 @@ export function llmClient(cfg: LlmConfig, fetchFn: typeof fetch = fetch): Comple
   };
 }
 
-/** Lê `AI_MEMORY_LLM=anthropic|ollama[:modelo]`. */
-export function llmConfigFromEnv(spec = process.env.AI_MEMORY_LLM): LlmConfig | undefined {
+/** Lê `DUBITO_LLM=anthropic|ollama[:modelo]`. */
+export function llmConfigFromEnv(spec = process.env.DUBITO_LLM): LlmConfig | undefined {
   if (!spec) return undefined;
   const [provider, ...rest] = spec.split(":");
   if (provider !== "anthropic" && provider !== "ollama") throw new Error(`provedor de LLM inválido "${provider}" (anthropic | ollama)`);
