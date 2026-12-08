@@ -10,9 +10,11 @@ Memórias em markdown, versionadas no próprio repo, que sabem dizer *quando* e 
 [![pnpm](https://img.shields.io/badge/pnpm-9-F69220?logo=pnpm&logoColor=white)](https://pnpm.io)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vitest](https://img.shields.io/badge/tested%20with-vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev)
-![Status](https://img.shields.io/badge/status-Fase%200%2F1-orange)
+![Status](https://img.shields.io/badge/status-Fase%202-orange)
 
 [Por quê](#por-quê) · [Como funciona](#como-funciona) · [Formato](#formato-de-uma-memória) · [CLI](#cli) · [Arquitetura](#arquitetura) · [Desenvolvimento](#desenvolvimento)
+
+<img src="docs/demo.gif" alt="Demo: ai-memory add, verify e verify --fix" width="760">
 
 </div>
 
@@ -29,7 +31,7 @@ costuma estar desatualizada sem ninguém perceber. O `ai.memory` resolve isso co
 
 ### Verificação de verdade, não só de frescor
 
-Cada memória declara **checks determinísticos** (`json-path`, `grep`, `path-exists`, `symbol-signature`…).
+Cada memória declara **checks determinísticos** (`json-path`, `grep`, `path-exists`, `command`, `data`…).
 Quando o código ancorado muda, a CLI diz *por que* a memória ficou falsa:
 
 ```text
@@ -74,6 +76,7 @@ flowchart LR
 2. **Store** — tudo vive em `.memory/` como markdown com frontmatter, revisável em PR.
 3. **Verify** — cascata barata→cara: hash do código ancorado → checks determinísticos → LLM (opcional).
 4. **Compile** — as memórias ativas viram um bloco enxuto (com orçamento de tokens) em `CLAUDE.md` e `AGENTS.md`.
+   Memórias empíricas ("esse teste é instável") usam o check `data`, que roda SQL sobre um CSV/JSON/Parquet/JUnit versionado.
 5. **Hook** — antes de uma edição, o agente recebe as memórias relevantes ao arquivo tocado.
 
 ## Formato de uma memória
@@ -113,17 +116,31 @@ de float causou diferença de centavos na fatura (revert 4a7c21e).
 | `scope` | `local` (só você) ou `team` (versionada e compartilhada) |
 | `supersedes` / `overrides` | Relações e precedência entre memórias |
 
+### Verificadores
+
+| `kind` | Verifica | Status |
+| --- | --- | --- |
+| `path-exists` | arquivo/pasta existe | ✅ |
+| `anchor-hash` | conteúdo ancorado não mudou | ✅ |
+| `json-path` | valor em JSON/YAML (`package.json#scripts.test`) | ✅ |
+| `grep` | padrão presente/ausente num glob | ✅ |
+| `command` | comando sai com o código esperado | ✅ |
+| `data` | consulta SQL sobre dado versionado, com `min_n` e histerese ([proposta](docs/proposta-check-data.md)) | ✅ |
+| `symbol-exists` / `symbol-signature` | símbolo e assinatura via tree-sitter | 🚧 devolve `unknown` |
+
 ## CLI
 
 ```bash
 ai-memory init                  # cria .memory/ e instala hooks
-ai-memory ingest --since 7d     # extrai memórias de transcripts e git
+ai-memory ingest --since 7d     # extrai memórias de transcripts e git (--llm, --dry-run)
+ai-memory add gotcha --text "…" --anchor src/x.ts --check grep:"src/**:::number=absent"
 ai-memory verify --base main    # verifica só o que o diff tocou (exit 1 se houver stale)
+ai-memory verify --llm --fix    # julga os suspect com LLM e grava status/hashes
 ai-memory compile --budget 1500 # injeta o bloco em CLAUDE.md e AGENTS.md
 ai-memory index                 # gera .memory/.index.json para o hook
 ai-memory-hook                  # hook pre-edit em Rust (stdin = JSON do harness)
 ai-memory promote <id>          # move de local para team
-ai-memory gc                    # funde memórias irmãs (diff para PR)
+ai-memory gc --write            # funde memórias irmãs (sem --write, só mostra o diff)
 ai-memory stats                 # métricas de uso e verificação
 ```
 
@@ -161,8 +178,17 @@ cargo build --release   # target/release/ai-memory-hook
 
 ## Status
 
-> [!NOTE]
-> Projeto em fase inicial (**Fase 0/1**): esqueleto dos pacotes, schema, cascata de verificação e
-> parsers. Todos os comandos da CLI funcionam; o `ingest` destila candidatas com LLM quando
-> configurado (`--llm anthropic|ollama[:modelo]` ou `AI_MEMORY_LLM`), com fallback heurístico, e o
-> `stats` ainda não mostra uso do hook.
+Projeto na **Fase 2** do [roadmap](docs/design.md#repositório-roadmap-e-riscos).
+
+| Fase | Entrega | Status |
+| --- | --- | --- |
+| 0 | parser do Claude Code, detector de sinais | ✅ |
+| 1 | `core`, `verify` (`path-exists`, `anchor-hash`, `json-path`, `grep`), `compile`, `init`, CLI completa | ✅ |
+| 2 | destilação com LLM (Anthropic/Ollama, com fallback heurístico) | ✅ |
+| 2 | parser do Codex | ✅ |
+| 2 | hook pre-edit em Rust | ✅ |
+| 2 | check `data` + adaptador JUnit, `verify --llm` e `--fix` | ✅ |
+| 2 | `symbol-*` com tree-sitter (TS/JS, Python) | 🚧 próximo |
+| 2 | `verify` no CI (workflow pronto) | ⏳ |
+| 2 | uso do hook no `stats` | ⏳ |
+| 3 | harness de replay (`packages/eval`), números no README, dream via PR, MCP de busca | ⏳ |
