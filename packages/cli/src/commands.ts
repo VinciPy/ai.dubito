@@ -58,9 +58,9 @@ const exists = (p: string) => stat(p).then(() => true, () => false);
 const GITIGNORE = [".memory/local/", ".memory/.index.json"];
 const HOOK_CMD = "ai-memory-hook";
 const PRE_COMMIT = `#!/bin/sh
-# ai-memory: verifica memórias tocadas pelo commit
-command -v ai-memory >/dev/null 2>&1 || exit 0
-exec ai-memory verify --base HEAD
+# dubito: verifica memórias tocadas pelo commit
+command -v dubito >/dev/null 2>&1 || exit 0
+exec dubito verify --base HEAD
 `;
 
 export async function init(root: string): Promise<void> {
@@ -96,8 +96,8 @@ export async function init(root: string): Promise<void> {
       await writeFile(pc, PRE_COMMIT);
       await chmod(pc, 0o755);
       console.log("ok   .git/hooks/pre-commit");
-    } else if (!curPc.includes("ai-memory")) {
-      console.warn("skip .git/hooks/pre-commit já existe; adicione: ai-memory verify --base HEAD");
+    } else if (!curPc.includes("dubito")) {
+      console.warn("skip .git/hooks/pre-commit já existe; adicione: dubito verify --base HEAD");
     }
   }
   console.log("Codex: hook pre-edit ainda não suportado (vem com o parser do Codex, Fase 2).");
@@ -414,7 +414,7 @@ export async function verifyCmd(root: string, o: VerifyOpts, deps: { complete?: 
   if (o.llm && !complete) {
     const cfg = llmConfigFromEnv(typeof o.llm === "string" ? o.llm : process.env.AI_MEMORY_LLM);
     if (!cfg) {
-      console.error("ai-memory: --llm sem provedor; passe --llm anthropic|ollama[:modelo] ou defina AI_MEMORY_LLM");
+      console.error("dubito: --llm sem provedor; passe --llm anthropic|ollama[:modelo] ou defina AI_MEMORY_LLM");
       return 2;
     }
     complete = llmClient(cfg);

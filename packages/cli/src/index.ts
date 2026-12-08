@@ -6,7 +6,7 @@ import { compileBlock, injectBlock, loadAll, writeIndex } from "@dubito/core";
 import { add, gc, ingest, init, promoteCmd, stats, verifyCmd, type AddOpts, type IngestOpts, type VerifyOpts } from "./commands.js";
 
 const root = process.cwd();
-const program = new Command("ai-memory").description("Memória verificável para agentes de código");
+const program = new Command("dubito").description("Memória verificável para agentes de código");
 const collect = (v: string, acc: string[]) => [...acc, v];
 const run =
   <A extends unknown[]>(fn: (...a: A) => Promise<void>) =>
@@ -14,7 +14,7 @@ const run =
     try {
       await fn(...a);
     } catch (e) {
-      console.error(`ai-memory: ${(e as Error).message}`);
+      console.error(`dubito: ${(e as Error).message}`);
       process.exitCode = 2;
     }
   };
