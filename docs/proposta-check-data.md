@@ -1,6 +1,6 @@
 # Proposta: verificador `data` (memórias empíricas)
 
-Status: protótipo implementado (`packages/verify/src/checks/data.ts`). Falta o adaptador de JUnit XML e incluir os arquivos de `source` no `anchor-hash`.
+Status: protótipo implementado (`packages/verify/src/checks/data.ts`). Adaptador JUnit em `checks/junit.ts`. Falta incluir os arquivos de `source` no `anchor-hash`.
 
 ## Problema
 
@@ -19,7 +19,7 @@ Um verificador `data` que roda uma consulta SQL sobre um **arquivo de dados vers
 ```yaml
 checks:
   - kind: data
-    target: ci/results.csv           # a fonte: CSV, TSV, JSON, JSONL ou Parquet (JUnit XML depois)
+    target: ci/results.csv           # a fonte: CSV, TSV, JSON, JSONL, Parquet ou JUnit XML
     query: >
       select avg(failed) as v, count(*) as n
       from source where name = 'test_checkout'
