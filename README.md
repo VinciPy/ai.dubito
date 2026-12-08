@@ -1,6 +1,9 @@
 <div align="center">
 
-# ai.memory
+# dubito
+
+*De omnibus dubitandum est.*<br>
+<sub>Deve-se duvidar de tudo. (Descartes)</sub>
 
 **Memória verificável para agentes de código**
 
@@ -14,7 +17,7 @@ Memórias em markdown, versionadas no próprio repo, que sabem dizer *quando* e 
 
 [Por quê](#por-quê) · [Como funciona](#como-funciona) · [Formato](#formato-de-uma-memória) · [CLI](#cli) · [Arquitetura](#arquitetura) · [Desenvolvimento](#desenvolvimento)
 
-<img src="docs/demo.gif" alt="Demo: ai-memory add, verify e verify --fix" width="760">
+<img src="docs/demo.gif" alt="Demo: dubito add, verify e verify --fix" width="760">
 
 </div>
 
@@ -23,7 +26,7 @@ Memórias em markdown, versionadas no próprio repo, que sabem dizer *quando* e 
 ## Por quê
 
 Agentes como **Claude Code** e **Codex** esquecem tudo entre sessões — e quando lembram, a memória
-costuma estar desatualizada sem ninguém perceber. O `ai.memory` resolve isso com duas ideias:
+costuma estar desatualizada sem ninguém perceber. O `dubito` resolve isso com duas ideias:
 
 <table>
 <tr>
@@ -132,21 +135,21 @@ O frescor não é um check: cada `anchors[].hash` guarda o hash do código ancor
 ## CLI
 
 ```bash
-ai-memory init                  # cria .memory/ e instala hooks
-ai-memory ingest --since 7d     # extrai memórias de transcripts e git (--llm, --dry-run)
-ai-memory add gotcha --text "…" --anchor src/x.ts --check grep:"src/**:::\s*number\b=absent"
-ai-memory verify --base main    # verifica só o que o diff tocou (exit 1 se houver stale)
-ai-memory verify --llm --fix    # julga os suspect com LLM e grava status/hashes
-ai-memory compile --budget 1500 # injeta o bloco em CLAUDE.md e AGENTS.md
-ai-memory index                 # gera .memory/.index.json para o hook
-ai-memory-hook                  # hook pre-edit em Rust (stdin = JSON do harness)
-ai-memory promote <id>          # move de local para team
-ai-memory gc --write            # funde memórias irmãs (sem --write, só mostra o diff)
-ai-memory stats                 # métricas de uso e verificação
+dubito init                  # cria .memory/ e instala hooks
+dubito ingest --since 7d     # extrai memórias de transcripts e git (--llm, --dry-run)
+dubito add gotcha --text "…" --anchor src/x.ts --check grep:"src/**:::\s*number\b=absent"
+dubito verify --base main    # verifica só o que o diff tocou (exit 1 se houver stale)
+dubito verify --llm --fix    # julga os suspect com LLM e grava status/hashes
+dubito compile --budget 1500 # injeta o bloco em CLAUDE.md e AGENTS.md
+dubito index                 # gera .memory/.index.json para o hook
+dubito-hook                  # hook pre-edit em Rust (stdin = JSON do harness)
+dubito promote <id>          # move de local para team
+dubito gc --write            # funde memórias irmãs (sem --write, só mostra o diff)
+dubito stats                 # métricas de uso e verificação
 ```
 
 > [!TIP]
-> `ai-memory verify --base origin/main` no CI garante que nenhum PR deixa memória falsa para trás.
+> `dubito verify --base origin/main` no CI garante que nenhum PR deixa memória falsa para trás.
 
 ## Arquitetura
 
@@ -157,8 +160,8 @@ Monorepo pnpm com cinco pacotes:
 | [`packages/core`](packages/core) | schema (zod), store `.memory/`, relações e precedência, compile do bloco |
 | [`packages/verify`](packages/verify) | verificadores + cascata hash → checks → (LLM) |
 | [`packages/ingest`](packages/ingest) | parsers de transcript, detecção de sinais, destilação |
-| [`packages/cli`](packages/cli) | `ai-memory` (verify, compile, index, …) |
-| [`crates/hook`](crates/hook) | `ai-memory-hook`: hook pre-edit em Rust, lê só o índice |
+| [`packages/cli`](packages/cli) | `dubito` (verify, compile, index, …) |
+| [`crates/hook`](crates/hook) | `dubito-hook`: hook pre-edit em Rust, lê só o índice |
 | [`packages/eval`](packages/eval) | harness de replay e métricas |
 
 O design completo está em [**docs/design.md**](docs/design.md).
@@ -174,7 +177,7 @@ pnpm test        # vitest
 pnpm typecheck   # tsc -b
 pnpm build
 cargo test      # crates/hook
-cargo build --release   # target/release/ai-memory-hook
+cargo build --release   # target/release/dubito-hook
 ```
 
 ## Status
