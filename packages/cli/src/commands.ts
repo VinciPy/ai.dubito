@@ -56,7 +56,7 @@ const exists = (p: string) => stat(p).then(() => true, () => false);
 // ---------- init ----------
 
 const GITIGNORE = [".memory/local/", ".memory/.index.json"];
-const HOOK_CMD = "ai-memory-hook";
+const HOOK_CMD = "dubito-hook";
 const PRE_COMMIT = `#!/bin/sh
 # dubito: verifica memórias tocadas pelo commit
 command -v dubito >/dev/null 2>&1 || exit 0
@@ -396,7 +396,7 @@ export async function stats(root: string): Promise<void> {
   console.log(`verificadas  ${verified.length}/${all.length}`);
   console.log(`confiança    ${avg.toFixed(2)} (média)`);
   console.log(`promovíveis  ${candidates.map((m) => m.meta.id).join(", ") || "-"}`);
-  console.log("uso (injeções do hook): ainda não registrado pelo ai-memory-hook");
+  console.log("uso (injeções do hook): ainda não registrado pelo dubito-hook");
 }
 
 // ---------- verify ----------

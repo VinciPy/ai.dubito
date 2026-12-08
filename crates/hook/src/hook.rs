@@ -1,7 +1,7 @@
-//! Hook pre-edit do ai.memory.
+//! Hook pre-edit do dubito.
 //!
 //! Lê o JSON do PreToolUse no stdin e o índice `.memory/.index.json` (gerado pelo TS em
-//! `@ai-memory/core`), e devolve até 5 memórias / 400 tokens como contexto adicional.
+//! `@dubito/core`), e devolve até 5 memórias / 400 tokens como contexto adicional.
 //! Nunca bloqueia a edição: qualquer erro termina com saída vazia e código 0.
 
 use serde::Deserialize;

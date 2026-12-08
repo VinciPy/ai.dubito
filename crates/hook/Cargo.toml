@@ -1,11 +1,11 @@
 [package]
-name = "ai-memory-hook"
+name = "dubito-hook"
 version = "0.0.0"
 edition = "2021"
 publish = false
 
 [[bin]]
-name = "ai-memory-hook"
+name = "dubito-hook"
 path = "src/hook.rs"
 
 [dependencies]

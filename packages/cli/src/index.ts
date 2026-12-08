@@ -80,7 +80,7 @@ program
 
 program
   .command("index")
-  .description("gera .memory/.index.json, lido pelo binário ai-memory-hook (crates/hook)")
+  .description("gera .memory/.index.json, lido pelo binário dubito-hook (crates/hook)")
   .action(async () => {
     console.log(`atualizado ${await writeIndex(root, await loadAll(root))}`);
   });
