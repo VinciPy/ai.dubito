@@ -3,8 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { Command } from "commander";
-import { compileBlock, injectBlock, lint, loadAll, writeIndex } from "@ai-memory/core";
-import { runCascade } from "@ai-memory/verify";
+import { compileBlock, injectBlock, lint, loadAll, save, writeIndex } from "@ai-memory/core";
+import { refreshDataHashes, runCascade } from "@ai-memory/verify";
 import { add, gc, ingest, init, promoteCmd, stats, type AddOpts, type IngestOpts } from "./commands.js";
 
 const root = process.cwd();
@@ -59,7 +59,7 @@ program
   .option("--base <ref>", "verifica só o que o diff desde <ref> tocou")
   .option("--llm", "usa LLM para os suspect")
   .option("--fix", "grava o diff em .memory/")
-  .action(async (o: { base?: string }) => {
+  .action(async (o: { base?: string; fix?: boolean }) => {
     const all = await loadAll(root);
     for (const m of all) for (const e of lint(m)) console.warn(`lint: ${e}`);
     const changed = o.base
@@ -72,6 +72,17 @@ program
       const why = r.results.find((x) => x.result.outcome === "fail")?.result.reason ?? (r.hashChanged ? "âncora ou dado mudou" : "");
       console.log(`${r.next.padEnd(8)} ${r.memory.meta.id}  ${why}`);
       if (r.next === "stale") stale++;
+    }
+    if (o.fix) {
+      let fixed = 0;
+      for (const r of reports) {
+        const rehashed = await refreshDataHashes(r, { root });
+        if (!rehashed && r.next === r.memory.meta.status) continue;
+        r.memory.meta.status = r.next;
+        await save(root, r.memory);
+        fixed++;
+      }
+      console.log(`${fixed} gravadas em .memory/`);
     }
     await writeIndex(root, all);
     console.log(`${reports.length} verificadas, ${stale} stale`);

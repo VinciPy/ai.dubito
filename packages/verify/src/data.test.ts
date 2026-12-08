@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Check, parseMemory, type Memory } from "@ai-memory/core";
-import { selectMemories, verifyMemory } from "./cascade.js";
+import { refreshDataHashes, selectMemories, verifyMemory } from "./cascade.js";
 import { data, judge, matchesGlob } from "./checks/data.js";
 import { parseJUnit } from "./checks/junit.js";
 import { hashSource } from "./hash.js";
@@ -118,5 +118,19 @@ describe("check data: hash da fonte", () => {
     const r = await verifyMemory(m, { root });
     expect(r.hashChanged).toBe(true);
     expect(r.next).toBe("suspect");
+  });
+  it("refreshDataHashes grava o hash novo só quando o check passa", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-rehash-"));
+    await writeFile(join(root, "r.csv"), "x\n1\n");
+    const m = await fixtureMemory();
+    m.meta.checks = [Check.parse({ kind: "data", target: "r.csv", query: "select avg(x) as v, count(*) as n from source", expect: { gt: 0.5 }, hash: "sha256:00" })];
+    const r = await verifyMemory(m, { root });
+    expect(r.next).toBe("active");
+    expect(await refreshDataHashes(r, { root })).toBe(true);
+    expect(m.meta.checks[0]!.hash).toBe(await hashSource(root, "r.csv"));
+    await writeFile(join(root, "r.csv"), "x\n0\n");
+    const r2 = await verifyMemory(m, { root });
+    expect(r2.next).toBe("stale");
+    expect(await refreshDataHashes(r2, { root })).toBe(false);
   });
 });

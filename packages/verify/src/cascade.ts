@@ -69,6 +69,24 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
   return { memory: m, next, results, hashChanged };
 }
 
+/**
+ * Para `verify --fix`: grava o hash atual da fonte nos checks `data` que passaram,
+ * para que o dado reconfirmado vire a nova base. Devolve true se algo mudou.
+ */
+export async function refreshDataHashes(r: VerifyReport, ctx: Ctx): Promise<boolean> {
+  if (r.results.some((x) => x.result.outcome === "fail")) return false;
+  let changed = false;
+  for (const { check, result } of r.results) {
+    if (check.kind !== "data" || result.outcome !== "pass") continue;
+    const h = await hashSource(ctx.root, check.target);
+    if (h && h !== check.hash) {
+      check.hash = h;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function runCascade(all: Memory[], ctx: Ctx, opts: CascadeOptions = {}): Promise<VerifyReport[]> {
   const out: VerifyReport[] = [];
   for (const m of selectMemories(all, opts.changed)) out.push(await verifyMemory(m, ctx));

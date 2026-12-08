@@ -1,6 +1,6 @@
 # Proposta: verificador `data` (memórias empíricas)
 
-Status: implementado (`packages/verify/src/checks/data.ts`, adaptador JUnit em `checks/junit.ts`). O hash da fonte fica em `checks[].hash` e marca a memória como `suspect` quando o dado muda sem check decisivo; ainda não há comando que grave esse hash automaticamente.
+Status: implementado (`packages/verify/src/checks/data.ts`, adaptador JUnit em `checks/junit.ts`). O hash da fonte fica em `checks[].hash` e marca a memória como `suspect` quando o dado muda sem check decisivo. `ai-memory add --check data:...` grava o hash na criação e `ai-memory verify --fix` o atualiza quando o check passa (e grava as mudanças de status).
 
 ## Problema
 

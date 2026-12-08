@@ -25,7 +25,7 @@ import {
   type Check,
   type Memory,
 } from "@ai-memory/core";
-import { hashAnchor } from "@ai-memory/verify";
+import { hashAnchor, hashSource } from "@ai-memory/verify";
 import {
   detectSignals,
   distill,
@@ -160,6 +160,14 @@ export async function add(root: string, typeRaw: string, o: AddOpts): Promise<vo
     anchors.push(a);
   }
 
+  const checks = o.check.map(parseCheck);
+  for (const c of checks) {
+    if (c.kind !== "data") continue;
+    const h = await hashSource(root, c.target);
+    if (!h) console.warn(`aviso: ${c.target} não encontrado; check data sem hash`);
+    else c.hash = h;
+  }
+
   const all = await loadAll(root);
   const id = o.id ?? slugify(body.split("\n")[0]!);
   if (all.some((m) => m.meta.id === id)) throw new Error(`id "${id}" já existe; passe --id`);
@@ -170,7 +178,7 @@ export async function add(root: string, typeRaw: string, o: AddOpts): Promise<vo
     scope,
     confidence: o.confidence ? Number(o.confidence) : scope === "team" ? 0.7 : 0.5,
     anchors,
-    checks: o.check.map(parseCheck),
+    checks,
     evidence: [
       ...o.evidence.map((ref) => ({ source: "manual" as const, ref })),
       ...(o.evidence.length ? [] : [{ source: "manual" as const, ref: `add:${today()}` }]),
