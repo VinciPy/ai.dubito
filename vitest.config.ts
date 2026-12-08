@@ -6,9 +6,9 @@ const pkg = (p: string) => fileURLToPath(new URL(`./packages/${p}/src/index.ts`,
 export default defineConfig({
   resolve: {
     alias: {
-      "@ai-memory/core": pkg("core"),
-      "@ai-memory/verify": pkg("verify"),
-      "@ai-memory/ingest": pkg("ingest"),
+      "@dubito/core": pkg("core"),
+      "@dubito/verify": pkg("verify"),
+      "@dubito/ingest": pkg("ingest"),
     },
   },
   test: { include: ["packages/*/src/**/*.test.ts"] },

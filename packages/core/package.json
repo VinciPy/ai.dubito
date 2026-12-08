@@ -1,5 +1,5 @@
 {
-  "name": "@ai-memory/core",
+  "name": "@dubito/core",
   "version": "0.0.0",
   "type": "module",
   "main": "dist/index.js",

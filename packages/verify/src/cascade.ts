@@ -1,4 +1,4 @@
-import type { Check, Memory } from "@ai-memory/core";
+import type { Check, Memory } from "@dubito/core";
 import { pathExists } from "./checks/pathExists.js";
 import { jsonPath } from "./checks/jsonPath.js";
 import { grep } from "./checks/grep.js";

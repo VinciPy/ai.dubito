@@ -1,4 +1,4 @@
-import type { Check, Memory } from "@ai-memory/core";
+import type { Check, Memory } from "@dubito/core";
 
 export type Outcome = "pass" | "fail" | "unknown";
 export interface CheckResult {

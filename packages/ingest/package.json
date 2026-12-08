@@ -1,10 +1,10 @@
 {
-  "name": "@ai-memory/ingest",
+  "name": "@dubito/ingest",
   "version": "0.0.0",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   
   "scripts": { "build": "tsc -b" },
-  "dependencies": { "@ai-memory/core": "workspace:*", "zod": "^3.24.1" }
+  "dependencies": { "@dubito/core": "workspace:*", "zod": "^3.24.1" }
 }

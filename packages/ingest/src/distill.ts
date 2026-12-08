@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CheckKind, MemoryType, redact } from "@ai-memory/core";
+import { CheckKind, MemoryType, redact } from "@dubito/core";
 import type { Event, Session } from "./events.js";
 import type { Signal } from "./signals.js";
 

@@ -1,5 +1,5 @@
 {
-  "name": "@ai-memory/verify",
+  "name": "@dubito/verify",
   "version": "0.0.0",
   "type": "module",
   "main": "dist/index.js",
@@ -8,7 +8,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@ai-memory/core": "workspace:*",
+    "@dubito/core": "workspace:*",
     "@duckdb/node-api": "2.0.1-r.1",
     "fast-glob": "^3.3.2",
     "zod": "^3.24.1"

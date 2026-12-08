@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Check, parseMemory, type Memory } from "@ai-memory/core";
+import { Check, parseMemory, type Memory } from "@dubito/core";
 import { refreshDataHashes, selectMemories, verifyMemory } from "./cascade.js";
 import { data, judge, matchesGlob } from "./checks/data.js";
 import { parseJUnit } from "./checks/junit.js";

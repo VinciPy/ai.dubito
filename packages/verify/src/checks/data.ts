@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import fg from "fast-glob";
-import { DataExpect, type Check, type Hysteresis } from "@ai-memory/core";
+import { DataExpect, type Check, type Hysteresis } from "@dubito/core";
 import type { CheckResult, Verifier } from "../types.js";
 import { JUNIT_COLUMNS, parseJUnit } from "./junit.js";
 

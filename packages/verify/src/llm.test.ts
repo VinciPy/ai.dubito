@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Frontmatter, type Memory } from "@ai-memory/core";
+import { Frontmatter, type Memory } from "@dubito/core";
 import { verifyMemory } from "./cascade.js";
 import { hashAnchor, hashSource, hashText } from "./hash.js";
 import { unifiedDiff } from "./diff.js";

@@ -27,7 +27,7 @@ import {
   type Anchor,
   type Check,
   type Memory,
-} from "@ai-memory/core";
+} from "@dubito/core";
 import {
   hashAnchor,
   hashSource,
@@ -37,7 +37,7 @@ import {
   unifiedDiff,
   type Complete as JudgeComplete,
   type LlmJudgement,
-} from "@ai-memory/verify";
+} from "@dubito/verify";
 import {
   detectSignals,
   distill,
@@ -48,7 +48,7 @@ import {
   type Distilled,
   type Signal,
   type Session,
-} from "@ai-memory/ingest";
+} from "@dubito/ingest";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const exists = (p: string) => stat(p).then(() => true, () => false);

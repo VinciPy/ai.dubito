@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Command } from "commander";
-import { compileBlock, injectBlock, loadAll, writeIndex } from "@ai-memory/core";
+import { compileBlock, injectBlock, loadAll, writeIndex } from "@dubito/core";
 import { add, gc, ingest, init, promoteCmd, stats, verifyCmd, type AddOpts, type IngestOpts, type VerifyOpts } from "./commands.js";
 
 const root = process.cwd();

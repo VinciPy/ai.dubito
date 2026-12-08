@@ -2,8 +2,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Frontmatter, memoryPath, save, type Memory } from "@ai-memory/core";
-import { hashAnchor, hashText } from "@ai-memory/verify";
+import { Frontmatter, memoryPath, save, type Memory } from "@dubito/core";
+import { hashAnchor, hashText } from "@dubito/verify";
 import { verifyCmd } from "./commands.js";
 
 const mem = (id: string, body = "Use httpClient.get, que faz 3 retries."): Memory => ({

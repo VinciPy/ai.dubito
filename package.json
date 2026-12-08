@@ -1,5 +1,5 @@
 {
-  "name": "ai-memory-monorepo",
+  "name": "dubito-monorepo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.15.0",

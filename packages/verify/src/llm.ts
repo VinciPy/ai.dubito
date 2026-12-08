@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { redact, type Memory } from "@ai-memory/core";
+import { redact, type Memory } from "@dubito/core";
 import { hashAnchor, hashSource } from "./hash.js";
 import type { Ctx, VerifyReport } from "./types.js";
 

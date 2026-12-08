@@ -6,5 +6,5 @@
   "types": "dist/index.d.ts",
   "bin": { "ai-memory": "dist/index.js" },
   "scripts": { "build": "tsc -b" },
-  "dependencies": { "@ai-memory/core": "workspace:*", "@ai-memory/verify": "workspace:*", "@ai-memory/ingest": "workspace:*", "commander": "^12.1.0" }
+  "dependencies": { "@dubito/core": "workspace:*", "@dubito/verify": "workspace:*", "@dubito/ingest": "workspace:*", "commander": "^12.1.0" }
 }
