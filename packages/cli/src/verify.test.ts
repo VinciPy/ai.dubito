@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Frontmatter, memoryPath, save, type Memory } from "@ai-memory/core";
-import { hashText } from "@ai-memory/verify";
+import { hashAnchor, hashText } from "@ai-memory/verify";
 import { verifyCmd } from "./commands.js";
 
 const mem = (id: string, body = "Use httpClient.get, que faz 3 retries."): Memory => ({
@@ -110,5 +110,24 @@ describe("verify --llm", () => {
   it("veredicto false sai com 1", async () => {
     const root = await repo("m");
     expect(await verifyCmd(root, { llm: true }, { complete: answer('{"verdict":"false","reason":"x"}') })).toBe(1);
+  });
+});
+
+describe("verify --fix", () => {
+  it("grava hash de âncora confirmado e a próxima execução fica limpa", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-cli-"));
+    await writeFile(join(root, "client.ts"), "export const retries = 5;\n");
+    const m = mem("m");
+    m.meta.status = "active";
+    m.meta.checks = [{ kind: "path-exists", target: "client.ts" }];
+    await save(root, m);
+    await verifyCmd(root, { fix: true });
+    const saved = await readFile(memoryPath(root, m), "utf8");
+    expect(saved).toContain(`hash: ${await hashAnchor(root, "client.ts")}`);
+    expect(saved).toContain("by: deterministic");
+    out.length = 0;
+    await verifyCmd(root, { fix: true });
+    expect(out.join("\n")).not.toMatch(/\bm\b\s/);
+    expect(out.join("\n")).toContain("0 gravadas");
   });
 });

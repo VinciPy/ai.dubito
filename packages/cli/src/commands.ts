@@ -32,7 +32,7 @@ import {
   hashAnchor,
   hashSource,
   judgeSuspects,
-  refreshDataHashes,
+  refreshVerified,
   runCascade,
   unifiedDiff,
   type Complete as JudgeComplete,
@@ -457,7 +457,7 @@ export async function verifyCmd(root: string, o: VerifyOpts, deps: { complete?: 
         fixed++;
         continue;
       }
-      const rehashed = await refreshDataHashes(r, { root });
+      const rehashed = await refreshVerified(r, { root });
       if (!rehashed && r.next === r.memory.meta.status) continue;
       r.memory.meta.status = r.next;
       await save(root, r.memory);

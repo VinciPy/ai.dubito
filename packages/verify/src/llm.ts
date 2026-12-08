@@ -79,7 +79,10 @@ export function parseVerdict(raw: string): Verdict | null {
   return null;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
+
+/** Commit atual do repo, ou `unknown` fora de um repositório git. */
+export const headCommit = (root: string) => gitOut(root, ["rev-parse", "HEAD"])?.trim() || "unknown";
 
 /** Memória proposta para o veredicto; não altera a original. */
 export async function applyVerdict(m: Memory, v: Verdict, root: string): Promise<Memory> {
@@ -101,7 +104,7 @@ export async function applyVerdict(m: Memory, v: Verdict, root: string): Promise
       if (h) c.hash = h;
     }
   }
-  meta.verified = { at: today(), commit: gitOut(root, ["rev-parse", "HEAD"])?.trim() || "unknown", by: "llm" };
+  meta.verified = { at: today(), commit: headCommit(root), by: "llm" };
   return out;
 }
 

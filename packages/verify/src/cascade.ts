@@ -6,6 +6,7 @@ import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { command } from "./checks/command.js";
 import { data, matchesGlob } from "./checks/data.js";
 import { hashAnchor, hashSource } from "./hash.js";
+import { headCommit, today } from "./llm.js";
 import type { Ctx, Verifier, VerifyReport } from "./types.js";
 
 const verifiers: Record<Check["kind"], Verifier> = {
@@ -84,6 +85,27 @@ export async function refreshDataHashes(r: VerifyReport, ctx: Ctx): Promise<bool
       changed = true;
     }
   }
+  return changed;
+}
+
+/**
+ * Para `verify --fix`, passo 3 da cascata: memória sem `fail` e com algum `pass` grava o hash
+ * atual das âncoras e dos dados e `verified` (by: deterministic). Só mexe quando algum hash
+ * mudou, para não regravar a memória a cada execução. Devolve true se algo mudou.
+ */
+export async function refreshVerified(r: VerifyReport, ctx: Ctx): Promise<boolean> {
+  if (r.results.some((x) => x.result.outcome === "fail")) return false;
+  if (!r.results.some((x) => x.result.outcome === "pass")) return false;
+  let changed = await refreshDataHashes(r, ctx);
+  for (const a of r.memory.meta.anchors) {
+    if (!("path" in a) || !a.hash) continue; // como em verifyMemory: âncora sem hash não é rastreada
+    const h = await hashAnchor(ctx.root, a.path, a.symbol);
+    if (h && h !== a.hash) {
+      a.hash = h;
+      changed = true;
+    }
+  }
+  if (changed) r.memory.meta.verified = { at: today(), commit: headCommit(ctx.root), by: "deterministic" };
   return changed;
 }
 
