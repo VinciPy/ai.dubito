@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/VinciPy/ai.memory.git",
+    "url": "git+https://github.com/VinciPy/ai.dubito.git",
     "directory": "packages/ingest"
   },
   "type": "module",
