@@ -5,7 +5,7 @@ import { grep } from "./checks/grep.js";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { command } from "./checks/command.js";
 import { data, matchesGlob } from "./checks/data.js";
-import { hashAnchor } from "./hash.js";
+import { hashAnchor, hashSource } from "./hash.js";
 import type { Ctx, Verifier, VerifyReport } from "./types.js";
 
 const verifiers: Record<Check["kind"], Verifier> = {
@@ -47,6 +47,11 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
     const now = await hashAnchor(ctx.root, a.path, a.symbol);
     if (now !== a.hash) hashChanged = true;
   }
+  // Para memórias empíricas, o dado é a âncora.
+  for (const c of m.meta.checks) {
+    if (c.kind !== "data" || !c.hash) continue;
+    if ((await hashSource(ctx.root, c.target)) !== c.hash) hashChanged = true;
+  }
 
   // 2. Verdade: roda os checks declarados.
   const results = [];
@@ -62,6 +67,24 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
   // 3. LLM (--llm) entra aqui para os suspect, gerando patch; fora do esqueleto.
 
   return { memory: m, next, results, hashChanged };
+}
+
+/**
+ * Para `verify --fix`: grava o hash atual da fonte nos checks `data` que passaram,
+ * para que o dado reconfirmado vire a nova base. Devolve true se algo mudou.
+ */
+export async function refreshDataHashes(r: VerifyReport, ctx: Ctx): Promise<boolean> {
+  if (r.results.some((x) => x.result.outcome === "fail")) return false;
+  let changed = false;
+  for (const { check, result } of r.results) {
+    if (check.kind !== "data" || result.outcome !== "pass") continue;
+    const h = await hashSource(ctx.root, check.target);
+    if (h && h !== check.hash) {
+      check.hash = h;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 export async function runCascade(all: Memory[], ctx: Ctx, opts: CascadeOptions = {}): Promise<VerifyReport[]> {

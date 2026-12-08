@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Check, parseMemory, type Memory } from "@ai-memory/core";
-import { selectMemories, verifyMemory } from "./cascade.js";
+import { refreshDataHashes, selectMemories, verifyMemory } from "./cascade.js";
 import { data, judge, matchesGlob } from "./checks/data.js";
+import { parseJUnit } from "./checks/junit.js";
+import { hashSource } from "./hash.js";
 
 const fixtures = resolve(__dirname, "../../../fixtures/data-check");
 
@@ -72,5 +74,63 @@ describe("check data: semântica", async () => {
     expect(matchesGlob("ci/junit/*.xml", "ci/junit/a.xml")).toBe(true);
     expect(matchesGlob("ci/**/*.csv", "ci/a/b/c.csv")).toBe(true);
     expect(matchesGlob("ci/*.csv", "ci/a/c.csv")).toBe(false);
+  });
+});
+
+describe("check data: JUnit XML", () => {
+  const root = join(fixtures, "junit");
+  const q = (sql: string) => Check.parse({ kind: "data", target: "ci/*.xml", query: sql, expect: { gt: 0.05 } });
+
+  it("parseJUnit: uma linha por testcase, ignora CDATA e comentários", () => {
+    const rows = parseJUnit(
+      '<testsuite name="s"><!-- <testcase name="x"/> --><testcase classname="c" name="a &amp; b" time="0.5"><failure><![CDATA[<testcase/>]]></failure></testcase><testcase name="k"><skipped/></testcase></testsuite>',
+      "r.xml",
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ run: "r.xml", suite: "s", classname: "c", name: "a & b", time: 0.5, failed: 1, status: "failed" });
+    expect(rows[1]).toMatchObject({ skipped: 1, status: "skipped", time: null });
+  });
+  it("vários relatórios viram a tabela source", async () => {
+    const r = await data(q("select avg(failed) as v, count(*) as n from source where name = 'test_checkout'"), { root });
+    expect(r.outcome).toBe("pass"); // 1 falha em 2 execuções
+    const runs = await data(
+      Check.parse({ kind: "data", target: "ci/*.xml", query: "select count(distinct run) as v, count(*) as n from source", expect: { eq: 2 } }),
+      { root },
+    );
+    expect(runs.outcome).toBe("pass");
+    const errs = await data(q("select sum(error) as v, count(*) as n from source where name = 'test_cart'"), { root });
+    expect(errs.outcome).toBe("pass");
+  });
+});
+
+describe("check data: hash da fonte", () => {
+  it("dado mudado sem check decisivo → suspect", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-hash-"));
+    await writeFile(join(root, "r.csv"), "x\n1\n");
+    const h = await hashSource(root, "r.csv");
+    expect(h).toMatch(/^sha256:/);
+    expect(await hashSource(root, "nada.csv")).toBeNull();
+    const m = await fixtureMemory();
+    // min_n alto → check unknown; só o hash decide
+    m.meta.checks = [Check.parse({ ...chk({ min_n: 99 }), hash: h })];
+    expect((await verifyMemory(m, { root })).hashChanged).toBe(false);
+    await writeFile(join(root, "r.csv"), "x\n0\n");
+    const r = await verifyMemory(m, { root });
+    expect(r.hashChanged).toBe(true);
+    expect(r.next).toBe("suspect");
+  });
+  it("refreshDataHashes grava o hash novo só quando o check passa", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-rehash-"));
+    await writeFile(join(root, "r.csv"), "x\n1\n");
+    const m = await fixtureMemory();
+    m.meta.checks = [Check.parse({ kind: "data", target: "r.csv", query: "select avg(x) as v, count(*) as n from source", expect: { gt: 0.5 }, hash: "sha256:00" })];
+    const r = await verifyMemory(m, { root });
+    expect(r.next).toBe("active");
+    expect(await refreshDataHashes(r, { root })).toBe(true);
+    expect(m.meta.checks[0]!.hash).toBe(await hashSource(root, "r.csv"));
+    await writeFile(join(root, "r.csv"), "x\n0\n");
+    const r2 = await verifyMemory(m, { root });
+    expect(r2.next).toBe("stale");
+    expect(await refreshDataHashes(r2, { root })).toBe(false);
   });
 });

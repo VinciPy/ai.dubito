@@ -1,0 +1,5 @@
+<testsuite name="checkout">
+  <!-- <testcase name="commented"/> -->
+  <testcase classname="tests.checkout" name="test_checkout" time="0.9"/>
+  <testcase classname="tests.checkout" name="test_cart" time="0.2"><error message="boom"/></testcase>
+</testsuite>

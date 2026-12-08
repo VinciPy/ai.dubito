@@ -53,6 +53,8 @@ export const Check = z
     query: z.string().optional(),
     min_n: z.number().int().nonnegative().optional(),
     hysteresis: Hysteresis.optional(),
+    /** Só `data`: hash dos arquivos de `target` quando a memória foi verificada. */
+    hash: z.string().regex(/^sha256:[0-9a-f]+$/).optional(),
   })
   .superRefine((c, ctx) => {
     if (c.kind !== "data") return;

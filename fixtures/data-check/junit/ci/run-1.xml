@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="checkout" tests="3">
+    <testcase classname="tests.checkout" name="test_checkout" time="1.2" file="tests/checkout.py">
+      <failure message="timeout"><![CDATA[<testcase name="fake"/>]]></failure>
+    </testcase>
+    <testcase classname="tests.checkout" name="test_cart" time="0.3"/>
+    <testcase classname="tests.checkout" name="test_coupon &amp; tax" time="0.1"><skipped/></testcase>
+  </testsuite>
+</testsuites>

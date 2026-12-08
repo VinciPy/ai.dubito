@@ -1,6 +1,6 @@
 # Proposta: verificador `data` (memórias empíricas)
 
-Status: protótipo implementado (`packages/verify/src/checks/data.ts`). Falta o adaptador de JUnit XML e incluir os arquivos de `source` no `anchor-hash`.
+Status: implementado (`packages/verify/src/checks/data.ts`, adaptador JUnit em `checks/junit.ts`). O hash da fonte fica em `checks[].hash` e marca a memória como `suspect` quando o dado muda sem check decisivo. `ai-memory add --check data:...` grava o hash na criação e `ai-memory verify --fix` o atualiza quando o check passa (e grava as mudanças de status).
 
 ## Problema
 
@@ -19,7 +19,7 @@ Um verificador `data` que roda uma consulta SQL sobre um **arquivo de dados vers
 ```yaml
 checks:
   - kind: data
-    target: ci/results.csv           # a fonte: CSV, TSV, JSON, JSONL ou Parquet (JUnit XML depois)
+    target: ci/results.csv           # a fonte: CSV, TSV, JSON, JSONL, Parquet ou JUnit XML
     query: >
       select avg(failed) as v, count(*) as n
       from source where name = 'test_checkout'
