@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 6,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "ac_gap::redija segredos antes de truncar texto que vai para um llm um token partido no corte escapa do regex",
+      "text": "Redija segredos antes de truncar texto que vai para um LLM; um token partido no corte escapa do regex.",
+      "signal": "ac_gap",
+      "scope": "packages/verify",
+      "status": "candidate",
+      "features": [
+        "verify-llm"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C15 (packages/verify)"
+      ],
+      "created": "2026-12-08T00:50:07Z",
+      "last_seen": "2026-12-08T00:50:07Z"
+    },
+    {
+      "id": "L-002",
+      "key": "ac_gap::depois de gravar memorias reconstrua o indice a partir do disco nao da lista carregada antes da mudanca",
+      "text": "Depois de gravar memórias, reconstrua o índice a partir do disco, não da lista carregada antes da mudança.",
+      "signal": "ac_gap",
+      "scope": "packages/cli",
+      "status": "candidate",
+      "features": [
+        "verify-llm"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C16 (packages/cli)"
+      ],
+      "created": "2026-12-08T00:50:07Z",
+      "last_seen": "2026-12-08T00:50:07Z"
+    },
+    {
+      "id": "L-003",
+      "key": "weak_test::ao extrair json de resposta de llm teste texto com chaves antes e depois e objetos que nao casam o schema",
+      "text": "Ao extrair JSON de resposta de LLM, teste texto com chaves antes e depois e objetos que não casam o schema.",
+      "signal": "weak_test",
+      "scope": "packages/verify",
+      "status": "candidate",
+      "features": [
+        "verify-llm"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C17 (packages/verify)"
+      ],
+      "created": "2026-12-08T00:50:07Z",
+      "last_seen": "2026-12-08T00:50:07Z"
+    },
+    {
+      "id": "L-004",
+      "key": "weak_test::todo helper novo ex diff ganha teste de saida exata asserts de contains por outro check nao pegam ordem nem cabecalho",
+      "text": "Todo helper novo (ex.: diff) ganha teste de saída exata; asserts de contains por outro check não pegam ordem nem cabeçalho.",
+      "signal": "weak_test",
+      "scope": "packages/verify",
+      "status": "candidate",
+      "features": [
+        "verify-llm"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C18 (packages/verify)"
+      ],
+      "created": "2026-12-08T00:50:07Z",
+      "last_seen": "2026-12-08T00:50:07Z"
+    },
+    {
+      "id": "L-005",
+      "key": "weak_test::asserte o objeto inteiro toequal quando o criterio fixa varios campos tomatchobject deixa campos sem prova",
+      "text": "Asserte o objeto inteiro (toEqual) quando o critério fixa vários campos; toMatchObject deixa campos sem prova.",
+      "signal": "weak_test",
+      "scope": "",
+      "status": "candidate",
+      "features": [
+        "verify-llm"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C5"
+      ],
+      "created": "2026-12-08T00:50:07Z",
+      "last_seen": "2026-12-08T00:50:07Z"
+    }
+  ]
+}

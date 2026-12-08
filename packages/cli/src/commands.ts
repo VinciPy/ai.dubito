@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir, readdir, stat, chmod } from "node:fs/promises";
 import { homedir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { join, relative, isAbsolute } from "node:path";
 import {
   MEMORY_DIR,
@@ -21,11 +22,22 @@ import {
   serializeMemory,
   slugify,
   planMerges,
+  memoryPath,
+  writeIndex,
   type Anchor,
   type Check,
   type Memory,
 } from "@ai-memory/core";
-import { hashAnchor, hashSource } from "@ai-memory/verify";
+import {
+  hashAnchor,
+  hashSource,
+  judgeSuspects,
+  refreshDataHashes,
+  runCascade,
+  unifiedDiff,
+  type Complete as JudgeComplete,
+  type LlmJudgement,
+} from "@ai-memory/verify";
 import {
   detectSignals,
   distill,
@@ -385,4 +397,76 @@ export async function stats(root: string): Promise<void> {
   console.log(`confiança    ${avg.toFixed(2)} (média)`);
   console.log(`promovíveis  ${candidates.map((m) => m.meta.id).join(", ") || "-"}`);
   console.log("uso (injeções do hook): ainda não registrado pelo ai-memory-hook");
+}
+
+// ---------- verify ----------
+
+export interface VerifyOpts {
+  base?: string;
+  fix?: boolean;
+  /** `true` (flag sem valor) usa `AI_MEMORY_LLM`; string é `provider[:model]`. */
+  llm?: boolean | string;
+}
+
+/** Devolve o exit code: 0 ok, 1 alguma memória stale, 2 LLM pedido mas não configurado. */
+export async function verifyCmd(root: string, o: VerifyOpts, deps: { complete?: JudgeComplete } = {}): Promise<number> {
+  let complete = deps.complete;
+  if (o.llm && !complete) {
+    const cfg = llmConfigFromEnv(typeof o.llm === "string" ? o.llm : process.env.AI_MEMORY_LLM);
+    if (!cfg) {
+      console.error("ai-memory: --llm sem provedor; passe --llm anthropic|ollama[:modelo] ou defina AI_MEMORY_LLM");
+      return 2;
+    }
+    complete = llmClient(cfg);
+  }
+
+  const all = await loadAll(root);
+  for (const m of all) for (const e of lint(m)) console.warn(`lint: ${e}`);
+  const changed = o.base
+    ? new Set(execFileSync("git", ["diff", "--name-only", `${o.base}...HEAD`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean))
+    : undefined;
+  const reports = await runCascade(all, { root }, { changed });
+  const judged = new Map<string, LlmJudgement>();
+  if (o.llm && complete) for (const j of await judgeSuspects(reports, complete, { root })) judged.set(j.report.memory.meta.id, j);
+
+  let stale = 0;
+  for (const r of reports) {
+    const j = judged.get(r.memory.meta.id);
+    const final = j?.proposed?.meta.status ?? r.next;
+    if (final === "stale") stale++;
+    if (r.next === r.memory.meta.status && r.next === "active") continue;
+    const why = r.results.find((x) => x.result.outcome === "fail")?.result.reason ?? (r.hashChanged ? "âncora ou dado mudou" : "");
+    console.log(`${r.next.padEnd(8)} ${r.memory.meta.id}  ${why}`);
+    if (j?.warning) console.warn(`llm: ${r.memory.meta.id}: ${j.warning}; segue suspect`);
+    if (j?.verdict && j.proposed) {
+      console.log(`${"llm".padEnd(8)} ${r.memory.meta.id}  ${j.verdict.verdict}: ${j.verdict.reason}`);
+      if (!o.fix) {
+        const abs = memoryPath(root, j.proposed);
+        const current = await readFile(abs, "utf8").catch(() => "");
+        console.log(unifiedDiff(relative(root, abs), current, serializeMemory(j.proposed)).trimEnd());
+      }
+    }
+  }
+
+  if (o.fix) {
+    let fixed = 0;
+    for (const r of reports) {
+      const proposed = judged.get(r.memory.meta.id)?.proposed;
+      if (proposed) {
+        await save(root, proposed);
+        fixed++;
+        continue;
+      }
+      const rehashed = await refreshDataHashes(r, { root });
+      if (!rehashed && r.next === r.memory.meta.status) continue;
+      r.memory.meta.status = r.next;
+      await save(root, r.memory);
+      fixed++;
+    }
+    console.log(`${fixed} gravadas em .memory/`);
+  }
+  // O índice reflete o que está em disco: com --fix, as memórias como foram gravadas.
+  await writeIndex(root, o.fix ? await loadAll(root) : all);
+  console.log(`${reports.length} verificadas, ${stale} stale`);
+  return stale ? 1 : 0;
 }

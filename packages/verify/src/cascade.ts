@@ -64,7 +64,7 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
   if (anyFail) next = "stale";
   else if (decisive) next = "active";
   else if (hashChanged) next = "suspect"; // sem check decisório + código ancorado mudou
-  // 3. LLM (--llm) entra aqui para os suspect, gerando patch; fora do esqueleto.
+  // 3. LLM (--llm): os suspect seguem para judgeSuspects (llm.ts), chamado pelo CLI.
 
   return { memory: m, next, results, hashChanged };
 }
