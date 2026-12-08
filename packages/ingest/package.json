@@ -1,10 +1,27 @@
 {
   "name": "@dubito/ingest",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "dubito ingest",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VinciPy/ai.memory.git",
+    "directory": "packages/ingest"
+  },
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  
-  "scripts": { "build": "tsc -b" },
-  "dependencies": { "@dubito/core": "workspace:*", "zod": "^3.24.1" }
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@dubito/core": "workspace:*",
+    "zod": "^3.24.1"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

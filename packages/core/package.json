@@ -1,10 +1,27 @@
 {
   "name": "@dubito/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "dubito core",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VinciPy/ai.memory.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  
-  "scripts": { "build": "tsc -b" },
-  "dependencies": { "yaml": "^2.6.1", "zod": "^3.24.1" }
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "yaml": "^2.6.1",
+    "zod": "^3.24.1"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

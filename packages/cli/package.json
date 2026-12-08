@@ -1,10 +1,32 @@
 {
   "name": "dubito",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Memória verificável para agentes de código",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VinciPy/ai.memory.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "bin": { "dubito": "dist/index.js" },
-  "scripts": { "build": "tsc -b" },
-  "dependencies": { "@dubito/core": "workspace:*", "@dubito/verify": "workspace:*", "@dubito/ingest": "workspace:*", "commander": "^12.1.0" }
+  "bin": {
+    "dubito": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@dubito/core": "workspace:*",
+    "@dubito/verify": "workspace:*",
+    "@dubito/ingest": "workspace:*",
+    "commander": "^12.1.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }
