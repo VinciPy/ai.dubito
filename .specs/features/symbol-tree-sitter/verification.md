@@ -30,6 +30,10 @@
 | C20 | `symbolHash.test.ts` `--fix grava o hash do símbolo uma vez` | yes |
 | C21 | `symbol.test.ts` `carrega as 4 gramáticas e aguenta chamadas simultâneas a frio` | yes |
 | C22 | `symbol.test.ts` `falha ao carregar gramática dá unknown sem lançar` | yes |
+| C23 | `symbolHash.test.ts` `mudar um declarador vizinho não muda o hash do símbolo` | yes |
+| C24 | `symbol.test.ts` `target sem # ou nome vazio é inválido` | yes |
+| C25 | `symbol.test.ts` `Classe.metodo em TS e Python` | yes |
+| C26 | `symbolHash.test.ts` `âncora com símbolo ausente fica sem hash e avisa` | yes |
 
 ## Findings
 
