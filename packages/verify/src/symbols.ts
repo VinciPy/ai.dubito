@@ -128,6 +128,10 @@ function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->", tparams:
 const FN_VALUES = ["arrow_function", "function_expression", "function", "generator_function"];
 const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>", n.childForFieldName("type_parameters"));
 
+/** Getter/setter: a keyword anônima `get`/`set` antes do nome; não é chamável. */
+const isAccessor = (c: Node) => c.children.some((k) => k && !k.isNamed && (k.type === "get" || k.type === "set"));
+const methodSig = (c: Node) => (isAccessor(c) ? null : jsSig(c));
+
 function jsTop(root: Node): Top[] {
   return jsDecls(named(root));
 }
@@ -175,7 +179,7 @@ function jsDecls(nodes: Node[]): Top[] {
             (body ? named(body) : [])
               .flatMap((c): Decl[] => {
                 if (c.type === "method_definition" || c.type === "method_signature" || c.type === "abstract_method_signature") {
-                  return c.childForFieldName("name")?.text === m ? [{ text: txt(c), signature: jsSig(c) }] : [];
+                  return c.childForFieldName("name")?.text === m ? [{ text: txt(c), signature: methodSig(c) }] : [];
                 }
                 // campo com função: `m = () => ...` (TS: public_field_definition, JS: field_definition)
                 if (c.type === "public_field_definition" || c.type === "field_definition") {

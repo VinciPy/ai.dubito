@@ -304,6 +304,20 @@ describe("assinatura com genéricos, accessors, async e normalização", () => {
     expect((await signature(root, "c.py#p", "[T](a: T) -> T")).outcome).toBe("pass");
   });
 
+  it("getter e setter não são chamáveis mas existem", async () => {
+    const root = await repo({
+      "a.ts": "class A { get g(): number { return 1 } set s(v: number) {} static get sg() { return 1 } m() {} }\n",
+      "b.py": "class B:\n    @property\n    def p(self) -> int:\n        return 1\n",
+    });
+    for (const t of ["A.g", "A.s", "A.sg"]) {
+      expect((await exists(root, `a.ts#${t}`)).outcome, t).toBe("pass");
+      expect((await signature(root, `a.ts#${t}`, "()")).outcome, t).toBe("unknown");
+    }
+    expect((await signature(root, "a.ts#A.m", "()")).outcome).toBe("pass");
+    // Python: @property segue sendo método
+    expect((await signature(root, "b.py#B.p", "(self) -> int")).outcome).toBe("pass");
+  });
+
   it("normaliza espaço só entre tokens de palavra e descarta async", async () => {
     const root = await repo({
       "a.ts": "function f(a: readonly string[], b: keyof T): void {}\nasync function af(a: number): Promise<void> {}\nconst aa = async (a: number): Promise<void> => {};\n",
