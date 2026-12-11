@@ -224,7 +224,11 @@ function pyTop(root: Node): Top[] {
   return out;
 }
 
-/** Forma comparável de uma assinatura: sem espaço em branco e sem vírgula antes de `)`. */
+/** Forma comparável de uma assinatura: espaço só onde separa dois tokens de palavra; sem vírgula final antes de `)` e `>`. */
 export function normalizeSignature(s: string): string {
-  return s.replace(/\s+/g, "").replace(/,\)/g, ")");
+  return s
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/ (?![\w$])|(?<![\w$]) /g, "")
+    .replace(/,(?=[)>])/g, "");
 }

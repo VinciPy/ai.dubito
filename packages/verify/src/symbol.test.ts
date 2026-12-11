@@ -261,3 +261,17 @@ describe("carregador de gramáticas", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("assinatura com genéricos, accessors, async e normalização", () => {
+  it("normaliza espaço só entre tokens de palavra e descarta async", async () => {
+    const root = await repo({
+      "a.ts": "function f(a: readonly string[], b: keyof T): void {}\nasync function af(a: number): Promise<void> {}\nconst aa = async (a: number): Promise<void> => {};\n",
+      "a.py": "async def pf(a: int) -> None:\n    pass\n",
+    });
+    expect((await signature(root, "a.ts#f", "(a:readonly string[],b:keyof T)=>void")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#f", "(a:readonlystring[],b:keyofT)=>void")).outcome).toBe("fail");
+    expect((await signature(root, "a.ts#af", "(a: number) => Promise<void>")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#aa", "(a: number) => Promise<void>")).outcome).toBe("pass");
+    expect((await signature(root, "a.py#pf", "(a: int) -> None")).outcome).toBe("pass");
+  });
+});

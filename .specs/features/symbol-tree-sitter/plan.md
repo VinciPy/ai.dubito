@@ -115,8 +115,9 @@ Um check `symbol-signature` compara a assinatura atual com o `expect`.
 
 8. WHEN o símbolo é chamável (função, método, `const` com função) THEN o verify SHALL extrair `(<params como escritos>) => <retorno>` em TS/JS e
    `(<params como escritos>) -> <retorno>` em Python, sem `async`, sem a seta quando não há anotação
-   de retorno, e comparar com o `expect` depois de remover todo espaço em branco e vírgulas finais
-   dos dois lados
+   de retorno, e comparar com o `expect` depois de remover o espaço em branco que não separa dois tokens de palavra
+   (`readonly string[]` mantém o espaço) e as vírgulas finais antes de `)` e `>`, dos dois lados
+   (desvio da redação original, que removia todo espaço: `readonlystring[]` virava igual)
    - TS `async function charge(amount: Money, customer: CustomerId): Promise<Receipt>` com
      `expect: "(amount: Money, customer: CustomerId) => Promise<Receipt>"` → pass;
      `expect: "(amount:Money,customer:CustomerId)=>Promise<Receipt>"` → pass; mesmo código com
