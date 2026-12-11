@@ -114,6 +114,6 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao car
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** none
-- **Boundary:** none closed yet
-- **Abandoned:** none
+- **Dispatched:** Verifier at `c123275`
+- **Boundary:** C1-C22 closed at `c123275` (proofs.md: 24 pass, 0 fail; tree dirty só pelo `Cargo.lock` não rastreado que já existia antes)
+- **Abandoned:** `onlyBuiltDependencies` da door 1 - trocado por `neverBuiltDependencies` (Landing 1a)
