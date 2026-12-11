@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-26 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+27 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -97,6 +97,11 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > Class
 **C26** - O aviso de `dubito add` para âncora com símbolo ausente é `a.ts#nada não existe; âncora sem hash` (AC 13)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com símbolo ausente fica sem hash e avisa
 
+### Achados do code review
+
+**C27** - O hash do trecho de um símbolo tira comentários pelos nós `comment` do tree-sitter: Python `a // b` e `a // c` dão hashes diferentes, mudar um `# ...` no fim da linha não muda o hash, o campo privado `#n = 1` em linha própria conta no hash de TS, e o hash sem símbolo segue igual ao `hashText` do arquivo (AC 12, AC 14)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e comentários > só comentários da linguagem saem do trecho (nós comment, não regex)
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -111,6 +116,7 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com
 | exemplos do hash, AC 12 (3) | outra função C15 · reformatar C15 · corpo C15 | - |
 | leitores de `hashAnchor` (4) | `verifyMemory` C19 · `refreshVerified` C20 · `dubito add` C17 · `judgeSuspects` C18 (mesma função, nada de específico ao LLM) | - |
 | leitores do achado do Verifier (4) | multi-declarador C23 · nome inválido C24 · campo arrow C25 · aviso do add C26 | - |
+| comentários no trecho, AC 12 e 14 (4) | `//` de Python C27 · `#` no fim da linha C27 · campo privado `#n` C27 · arquivo inteiro inalterado C27 | - |
 | Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

@@ -27,7 +27,7 @@ export function langOf(path: string): Lang | null {
   return byExt[extname(path).toLowerCase()] ?? null;
 }
 
-/** Uma declaração do símbolo: o trecho que entra no hash e, se chamável, a assinatura. */
+/** Uma declaração do símbolo: o trecho (sem comentários) que entra no hash e, se chamável, a assinatura. */
 export interface Decl {
   text: string;
   signature: string | null;
@@ -97,6 +97,18 @@ interface Top {
   members?: (name: string) => Decl[];
 }
 
+/** Texto do nó sem os nós `comment` do tree-sitter (não por regex: `//` de Python e `#n` de TS não são comentário). */
+function txt(n: Node): string {
+  const cs = n.descendantsOfType("comment").filter((c): c is Node => c !== null);
+  let out = "";
+  let at = n.startIndex;
+  for (const c of cs) {
+    out += n.tree.rootNode.text.slice(at, c.startIndex);
+    at = c.endIndex;
+  }
+  return out + n.tree.rootNode.text.slice(at, n.endIndex);
+}
+
 const named = (n: Node): Node[] => n.namedChildren.filter((c): c is Node => c !== null);
 
 function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->"): string | null {
@@ -123,7 +135,7 @@ function jsTop(root: Node): Top[] {
       case "generator_function_declaration":
       case "function_signature":
       case "function_expression":
-        if (name) out.push({ name, decl: { text: n.text, signature: jsSig(n) } });
+        if (name) out.push({ name, decl: { text: txt(n), signature: jsSig(n) } });
         break;
       case "class_declaration":
       case "abstract_class_declaration":
@@ -132,18 +144,18 @@ function jsTop(root: Node): Top[] {
         const body = n.childForFieldName("body");
         out.push({
           name,
-          decl: { text: n.text, signature: null },
+          decl: { text: txt(n), signature: null },
           members: (m) =>
             (body ? named(body) : [])
               .flatMap((c): Decl[] => {
                 if (c.type === "method_definition" || c.type === "method_signature") {
-                  return c.childForFieldName("name")?.text === m ? [{ text: c.text, signature: jsSig(c) }] : [];
+                  return c.childForFieldName("name")?.text === m ? [{ text: txt(c), signature: jsSig(c) }] : [];
                 }
                 // campo com função: `m = () => ...` (TS: public_field_definition, JS: field_definition)
                 if (c.type === "public_field_definition" || c.type === "field_definition") {
                   const key = c.childForFieldName("name") ?? c.childForFieldName("property");
                   const value = c.childForFieldName("value");
-                  if (key?.text === m && value && FN_VALUES.includes(value.type)) return [{ text: c.text, signature: jsSig(value) }];
+                  if (key?.text === m && value && FN_VALUES.includes(value.type)) return [{ text: txt(c), signature: jsSig(value) }];
                 }
                 return [];
               }),
@@ -153,7 +165,7 @@ function jsTop(root: Node): Top[] {
       case "interface_declaration":
       case "type_alias_declaration":
       case "enum_declaration":
-        if (name) out.push({ name, decl: { text: n.text, signature: null } });
+        if (name) out.push({ name, decl: { text: txt(n), signature: null } });
         break;
       case "lexical_declaration":
       case "variable_declaration":
@@ -163,7 +175,7 @@ function jsTop(root: Node): Top[] {
           if (id?.type !== "identifier") continue;
           const value = v.childForFieldName("value");
           const fn = value && FN_VALUES.includes(value.type);
-          out.push({ name: id.text, decl: { text: `${n.child(0)?.text ?? ""} ${v.text}`, signature: fn ? jsSig(value) : null } });
+          out.push({ name: id.text, decl: { text: `${n.child(0)?.text ?? ""} ${txt(v)}`, signature: fn ? jsSig(value) : null } });
         }
         break;
     }
@@ -188,18 +200,18 @@ function pyTop(root: Node): Top[] {
     const name = d?.def.childForFieldName("name")?.text;
     if (!d || !name) continue;
     if (d.def.type === "function_definition") {
-      out.push({ name, decl: { text: d.whole.text, signature: pySig(d.def) } });
+      out.push({ name, decl: { text: txt(d.whole), signature: pySig(d.def) } });
       continue;
     }
     const body = d.def.childForFieldName("body");
     out.push({
       name,
-      decl: { text: d.whole.text, signature: null },
+      decl: { text: txt(d.whole), signature: null },
       members: (m) =>
         (body ? named(body) : [])
           .map(pyDef)
           .filter((x): x is { def: Node; whole: Node } => x?.def.type === "function_definition" && x.def.childForFieldName("name")?.text === m)
-          .map((x) => ({ text: x.whole.text, signature: pySig(x.def) })),
+          .map((x) => ({ text: txt(x.whole), signature: pySig(x.def) })),
     });
   }
   return out;

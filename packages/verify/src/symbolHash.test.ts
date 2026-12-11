@@ -141,3 +141,25 @@ describe("hashAnchor com vários declaradores", () => {
     expect(await hashAnchor(root, "a.ts", "charge")).not.toBe(base);
   });
 });
+
+describe("hash do trecho e comentários", () => {
+  it("só comentários da linguagem saem do trecho (nós comment, não regex)", async () => {
+    const h = async (f: string, src: string, sym: string) => hashAnchor(await repo({ [f]: src }), f, sym);
+
+    // Python: `//` é divisão inteira
+    expect(await h("a.py", "def f(a, b):\n    return a // b\n", "f")).not.toBe(await h("a.py", "def f(a, b):\n    return a // c\n", "f"));
+    // Python: comentário no fim da linha não muda o hash
+    expect(await h("a.py", "def f(a):\n    return a  # um\n", "f")).toBe(await h("a.py", "def f(a):\n    return a  # outro\n", "f"));
+    // TS/JS: campo privado em linha própria conta
+    const cls = (v: number) => `class A {\n  #n = ${v}\n  m() {}\n}\n`;
+    expect(await h("a.ts", cls(1), "A")).not.toBe(await h("a.ts", cls(2), "A"));
+    expect(await h("a.ts", cls(1), "A")).not.toBe(await h("a.ts", "class A {\n  m() {}\n}\n", "A"));
+    // TS: comentários continuam fora
+    expect(await h("a.ts", "function f() {\n  return 1; // x\n}\n", "f")).toBe(await h("a.ts", "function f() {\n  /* y */ return 1;\n}\n", "f"));
+  });
+
+  it("hash sem símbolo segue idêntico ao hashText do arquivo", async () => {
+    const src = "def f(a):\n    return a // 2  # c\n";
+    expect(await hashAnchor(await repo({ "a.py": src }), "a.py")).toBe(hashText(src));
+  });
+});

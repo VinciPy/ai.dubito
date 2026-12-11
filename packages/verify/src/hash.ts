@@ -17,6 +17,11 @@ export function hashText(src: string): string {
   return `sha256:${createHash("sha256").update(normalize(src)).digest("hex")}`;
 }
 
+/** Hash de um trecho de símbolo: os comentários já saíram pelos nós do tree-sitter, só resta tirar o espaço. */
+function hashSymbolText(src: string): string {
+  return `sha256:${createHash("sha256").update(src.replace(/\s+/g, "")).digest("hex")}`;
+}
+
 /**
  * Hash da âncora. Com `symbol` em TS/JS/Python, cobre só as declarações do símbolo (null se ele
  * não existe); sem símbolo, em outra linguagem ou se a gramática não carrega, o arquivo inteiro.
@@ -35,7 +40,7 @@ export async function hashAnchor(root: string, path: string, symbol?: string): P
   } catch {
     return hashText(src);
   }
-  return decls.length ? hashText(decls.map((d) => d.text).join("\n")) : null;
+  return decls.length ? hashSymbolText(decls.map((d) => d.text).join("\n")) : null;
 }
 
 /**

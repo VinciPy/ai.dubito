@@ -19,7 +19,7 @@ próprio símbolo muda.
 
 ## Shape
 
-Reusa `normalize`/`hashText` de `hash.ts` e a cascata existente. O parse fica num módulo único de
+Reusa `hashText` de `hash.ts` (hash de arquivo inteiro) e a cascata existente. O parse fica num módulo único de
 `packages/verify` que tanto o hash quanto os dois checks consultam. Todas as regras (resolver o
 nome, delimitar o trecho, extrair e normalizar a assinatura, o fallback de compatibilidade) rodam
 em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
@@ -30,7 +30,7 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
    (door 1), resolve `nome` ou `Classe.metodo` e devolve as declarações com o trecho e a assinatura
 3. `checks/symbol.ts` (exists) - `symbol-exists`: `pass`/`fail` conforme `expect`;
    `symbol-signature`: compara a assinatura normalizada com o `expect` normalizado
-4. `hashAnchor` (exists) - com `symbol` em linguagem suportada, devolve o `hashText` do trecho
+4. `hashAnchor` (exists) - com `symbol` em linguagem suportada, devolve o hash do trecho
    (door 2)
 5. `verifyMemory` (exists) - se o hash do símbolo difere do gravado, compara o gravado com o hash
    do arquivo inteiro; se bater, considera que não mudou (AD-001)
@@ -75,7 +75,7 @@ schema e no design; a CLI não muda.
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
 | 1. dependência de parse | `web-tree-sitter@0.25.x` + `tree-sitter-typescript@0.23.2`, `tree-sitter-javascript`, `tree-sitter-python` em `packages/verify/package.json`, carregando `tree-sitter-{typescript,tsx,javascript,python}.wasm` via `require.resolve`; os build scripts nativos desses pacotes ficam fora de `onlyBuiltDependencies` (AD-002) | binding nativo `tree-sitter`: exige toolchain e prebuilds, quebra no Windows e em Node novo |
-| 2. semântica do hash de âncora com símbolo | `hash = hashText(texto de todas as declarações do símbolo, em ordem de fonte)`; o trecho é o nó da declaração, com decorators em Python e sem `export` em TS/JS; em extensão não suportada, segue o hash do arquivo (AD-001) | hash por arquivo para sempre: mantém o ruído de `suspect`; migração sem compatibilidade: gera `suspect` falso uma vez em toda memória antiga |
+| 2. semântica do hash de âncora com símbolo | `hash = sha256(texto de todas as declarações do símbolo, em ordem de fonte, sem os nós comment do tree-sitter e sem espaço em branco)`; o trecho é o nó da declaração, com decorators em Python e sem `export` em TS/JS; em extensão não suportada, segue o hash do arquivo (AD-001) | hash por arquivo para sempre: mantém o ruído de `suspect`; migração sem compatibilidade: gera `suspect` falso uma vez em toda memória antiga |
 
 | 1a. como os build scripts ficam desligados (achado no build) | raiz `package.json`: `"pnpm": { "neverBuiltDependencies": ["tree-sitter-typescript", "tree-sitter-javascript", "tree-sitter-python"] }`; `web-tree-sitter@~0.25.10` | `onlyBuiltDependencies`: o repo não tem essa lista, e criá-la bloquearia os scripts de todas as outras dependências |
 
@@ -137,8 +137,8 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
 
 **Acceptance Criteria**
 
-12. WHEN uma âncora tem `symbol` num arquivo suportado THEN `hashAnchor` SHALL devolver o `hashText`
-    do trecho das declarações do símbolo, de modo que mudar outra função do mesmo arquivo não muda o
+12. WHEN uma âncora tem `symbol` num arquivo suportado THEN `hashAnchor` SHALL devolver o hash
+    do trecho das declarações do símbolo (comentários removidos pelos nós comment, não por regex), de modo que mudar outra função do mesmo arquivo não muda o
     hash e mudar o corpo do símbolo muda
     - editar `refund` em `charge.ts` → hash de `charge.ts#charge` igual; trocar `+` por `-` no corpo
       de `charge` → hash diferente; só reformatar ou comentar `charge` → hash igual
