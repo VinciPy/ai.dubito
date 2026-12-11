@@ -1,9 +1,9 @@
 # symbol-tree-sitter proofs
 
-**HEAD**: c123275
+**HEAD**: 1f49276
 **Tree**: dirty - Cargo.lock
 **Shell**: /bin/sh
-**Result**: 24 pass, 0 fail
+**Result**: 28 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -30,6 +30,10 @@
 | C20 | `run unit / ✓ packages/verify/src/symbolHash.test.ts > migração > --fix grava o hash do símbolo uma vez` | pass |
 | C21 | `run unit / ✓ packages/verify/src/symbol.test.ts > parser > carrega as 4 gramáticas e aguenta chamadas simultân` | pass |
 | C22 | `run unit / ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown sem lançar` | pass |
+| C23 | `run unit / ✓ packages/verify/src/symbolHash.test.ts > hashAnchor com vários declaradores > mudar um declarador` | pass |
+| C24 | `run unit / ✓ packages/verify/src/symbol.test.ts > symbol-exists > target sem # ou nome vazio é inválido` | pass |
+| C25 | `run unit / ✓ packages/verify/src/symbol.test.ts > symbol-exists > Classe.metodo em TS e Python` | pass |
+| C26 | `run unit / ✓ packages/verify/src/symbolHash.test.ts > add > âncora com símbolo ausente fica sem hash e avisa` | pass |
 | Build | `pnpm typecheck` | pass |
 
 ## Output
@@ -37,7 +41,6 @@
 `Run unit` - exit 0
 
 ```
- ✓ packages/verify/src/symbol.test.ts > symbol-signature > ausente falha e não chamável ou sem expect dá unknown
  ✓ packages/verify/src/symbol.test.ts > parser > carrega as 4 gramáticas e aguenta chamadas simultâneas a frio
  ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown sem lançar
  ✓ packages/verify/src/symbolHash.test.ts > hashAnchor > muda só quando o corpo do símbolo muda
@@ -47,9 +50,10 @@
  ✓ packages/verify/src/symbolHash.test.ts > add > âncora com símbolo ausente fica sem hash e avisa
  ✓ packages/verify/src/symbolHash.test.ts > migração > hash antigo do arquivo intocado conta como não mudado
  ✓ packages/verify/src/symbolHash.test.ts > migração > --fix grava o hash do símbolo uma vez
+ ✓ packages/verify/src/symbolHash.test.ts > hashAnchor com vários declaradores > mudar um declarador vizinho não muda o hash do símbolo
 
  Test Files  2 passed (2)
-      Tests  23 passed (23)
-   Start at  20:47:26
-   Duration  623ms (transform 234ms, setup 0ms, collect 367ms, tests 214ms, environment 0ms, prepare 127ms)
+      Tests  24 passed (24)
+   Start at  20:49:36
+   Duration  684ms (transform 238ms, setup 0ms, collect 384ms, tests 250ms, environment 0ms, prepare 141ms)
 ```
