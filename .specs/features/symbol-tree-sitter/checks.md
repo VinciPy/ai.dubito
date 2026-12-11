@@ -110,6 +110,7 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com
 | unknown de `symbol-signature`, AC 11 (5) | sem `expect` C14 · classe C14 · `interface`/`type` C14 · `const X = 1` C14 · `.go` C14 | - |
 | exemplos do hash, AC 12 (3) | outra função C15 · reformatar C15 · corpo C15 | - |
 | leitores de `hashAnchor` (4) | `verifyMemory` C19 · `refreshVerified` C20 · `dubito add` C17 · `judgeSuspects` C18 (mesma função, nada de específico ao LLM) | - |
+| leitores do achado do Verifier (4) | multi-declarador C23 · nome inválido C24 · campo arrow C25 · aviso do add C26 | - |
 | Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 
@@ -128,6 +129,6 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** Verifier at `c123275`
+- **Dispatched:** Verifier at `c123275` - returned (4 achados, fechados em 127009f, 5674916, 4dec7e0)
 - **Boundary:** C1-C22 closed at `c123275` (proofs.md: 24 pass, 0 fail; tree dirty só pelo `Cargo.lock` não rastreado que já existia antes)
 - **Abandoned:** `onlyBuiltDependencies` da door 1 - trocado por `neverBuiltDependencies` (Landing 1a)
