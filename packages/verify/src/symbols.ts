@@ -118,15 +118,15 @@ function txt(n: Node): string {
 
 const named = (n: Node): Node[] => n.namedChildren.filter((c): c is Node => c !== null);
 
-function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->"): string | null {
+function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->", tparams: Node | null = null): string | null {
   if (!params) return null;
-  const p = params.type === "identifier" ? `(${params.text})` : params.text;
+  const p = (tparams?.text ?? "") + (params.type === "identifier" ? `(${params.text})` : params.text);
   const r = ret?.text.replace(/^:\s*/, "");
   return r ? `${p} ${arrow} ${r}` : p;
 }
 
 const FN_VALUES = ["arrow_function", "function_expression", "function", "generator_function"];
-const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>");
+const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>", n.childForFieldName("type_parameters"));
 
 function jsTop(root: Node): Top[] {
   return jsDecls(named(root));
@@ -217,7 +217,7 @@ function pyDef(n: Node): { def: Node; whole: Node } | null {
   return n.type === "function_definition" || n.type === "class_definition" ? { def: n, whole: n } : null;
 }
 
-const pySig = (def: Node) => sig(def.childForFieldName("parameters"), def.childForFieldName("return_type"), "->");
+const pySig = (def: Node) => sig(def.childForFieldName("parameters"), def.childForFieldName("return_type"), "->", def.childForFieldName("type_parameters"));
 
 function pyTop(root: Node): Top[] {
   const out: Top[] = [];

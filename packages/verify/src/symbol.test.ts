@@ -289,6 +289,21 @@ describe("declarações ambient, namespace e abstract", () => {
 });
 
 describe("assinatura com genéricos, accessors, async e normalização", () => {
+  it("inclui os parâmetros de tipo como escritos", async () => {
+    const root = await repo({
+      "a.ts": "function f<T extends X>(a: T): T { return a }\nclass S { m<U>(a: U): U { return a } }\nconst ar = async <T,>(a: T): Promise<T> => a;\nconst fe = function <T>(a: T) { return a };\n",
+      "b.tsx": "const g = <T,>(a: T) => a;\n",
+      "c.py": "def p[T](a: T) -> T:\n    return a\n",
+    });
+    expect((await signature(root, "a.ts#f", "<T extends X>(a: T) => T")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#f", "(a: T) => T")).outcome).toBe("fail");
+    expect((await signature(root, "a.ts#S.m", "<U>(a: U) => U")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#ar", "<T>(a: T) => Promise<T>")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#fe", "<T>(a: T)")).outcome).toBe("pass");
+    expect((await signature(root, "b.tsx#g", "<T>(a: T)")).outcome).toBe("pass");
+    expect((await signature(root, "c.py#p", "[T](a: T) -> T")).outcome).toBe("pass");
+  });
+
   it("normaliza espaço só entre tokens de palavra e descarta async", async () => {
     const root = await repo({
       "a.ts": "function f(a: readonly string[], b: keyof T): void {}\nasync function af(a: number): Promise<void> {}\nconst aa = async (a: number): Promise<void> => {};\n",
