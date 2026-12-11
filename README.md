@@ -196,3 +196,4 @@ Projeto na **Fase 2** do [roadmap](docs/design.md#repositório-roadmap-e-riscos)
 | 2 | `verify` no CI (workflow a fazer) | ⏳ |
 | 2 | uso do hook no `stats` | ⏳ |
 | 3 | harness de replay (`packages/eval`), números no README, dream via PR, MCP de busca | ⏳ |
+| 4 | sugestão de gates determinísticos a partir de memórias reincidentes | 💡 |
