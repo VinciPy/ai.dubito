@@ -83,6 +83,11 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > carrega as 4
 **C22** - Se a gramática falha ao carregar, os dois checks dão `unknown` com o erro no motivo e `hashAnchor` usa o arquivo inteiro, sem lançar (Landing door 1)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown sem lançar
 
+### Achados do Verifier
+
+**C23** - Em `const a = 1, charge = (x) => x + 1`, mudar `a` não muda o hash de `charge` e mudar o corpo de `charge` muda (AC 12)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor com vários declaradores > mudar um declarador vizinho não muda o hash do símbolo
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |

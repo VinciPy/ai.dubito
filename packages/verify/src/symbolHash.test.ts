@@ -128,3 +128,16 @@ describe("migração", () => {
     expect(JSON.stringify(m.meta)).toBe(before);
   });
 });
+
+describe("hashAnchor com vários declaradores", () => {
+  it("mudar um declarador vizinho não muda o hash do símbolo", async () => {
+    const mk = (a: string, c: string) => `const a = ${a}, charge = (x: number) => x + ${c};\n`;
+    const root = await repo({ "a.ts": mk("1", "1") });
+    const base = await hashAnchor(root, "a.ts", "charge");
+    expect(base).toMatch(/^sha256:/);
+    await writeFile(join(root, "a.ts"), mk("2", "1"));
+    expect(await hashAnchor(root, "a.ts", "charge")).toBe(base);
+    await writeFile(join(root, "a.ts"), mk("1", "2"));
+    expect(await hashAnchor(root, "a.ts", "charge")).not.toBe(base);
+  });
+});

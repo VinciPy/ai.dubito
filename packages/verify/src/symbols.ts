@@ -150,7 +150,7 @@ function jsTop(root: Node): Top[] {
           if (id?.type !== "identifier") continue;
           const value = v.childForFieldName("value");
           const fn = value && ["arrow_function", "function_expression", "function", "generator_function"].includes(value.type);
-          out.push({ name: id.text, decl: { text: n.text, signature: fn ? jsSig(value) : null } });
+          out.push({ name: id.text, decl: { text: `${n.child(0)?.text ?? ""} ${v.text}`, signature: fn ? jsSig(value) : null } });
         }
         break;
     }
