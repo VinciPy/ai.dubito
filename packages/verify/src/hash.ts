@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import fg from "fast-glob";
+import { findSymbol, langOf } from "./symbols.js";
 
 /** Remove comentários e espaços para que formatação, squash e rebase não mudem o hash. */
 export function normalize(src: string): string {
@@ -16,13 +17,25 @@ export function hashText(src: string): string {
   return `sha256:${createHash("sha256").update(normalize(src)).digest("hex")}`;
 }
 
-/** Hash do arquivo inteiro; com símbolo, o trecho virá do tree-sitter na Fase 2. */
-export async function hashAnchor(root: string, path: string, _symbol?: string): Promise<string | null> {
+/**
+ * Hash da âncora. Com `symbol` em TS/JS/Python, cobre só as declarações do símbolo (null se ele
+ * não existe); sem símbolo, em outra linguagem ou se a gramática não carrega, o arquivo inteiro.
+ */
+export async function hashAnchor(root: string, path: string, symbol?: string): Promise<string | null> {
+  let src: string;
   try {
-    return hashText(await readFile(join(root, path), "utf8"));
+    src = await readFile(join(root, path), "utf8");
   } catch {
     return null;
   }
+  if (!symbol || !langOf(path)) return hashText(src);
+  let decls;
+  try {
+    decls = await findSymbol(src, path, symbol);
+  } catch {
+    return hashText(src);
+  }
+  return decls.length ? hashText(decls.map((d) => d.text).join("\n")) : null;
 }
 
 /**

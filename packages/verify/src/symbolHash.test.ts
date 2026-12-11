@@ -1,0 +1,130 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { Frontmatter, loadAll, type Memory } from "@dubito/core";
+import { add } from "../../cli/src/commands.js";
+import { refreshVerified, verifyMemory } from "./cascade.js";
+import { hashAnchor, hashText } from "./hash.js";
+
+async function repo(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "aimem-symh-"));
+  for (const [f, src] of Object.entries(files)) await writeFile(join(root, f), src);
+  return root;
+}
+const mem = (meta: Record<string, unknown>): Memory => ({
+  meta: Frontmatter.parse({ id: "m", type: "env-fact", scope: "team", created: "2026-11-28", ...meta }),
+  body: "",
+  file: "",
+});
+
+const TS = (charge: string, refund: string) =>
+  `export function charge(a: number) {\n  return a ${charge} 1;\n}\n\nexport function refund(a: number) {\n  return a ${refund} 2;\n}\n`;
+const PY = (charge: string, refund: string) =>
+  `def charge(a):\n    return a ${charge} 1\n\n\ndef refund(a):\n    return a ${refund} 2\n`;
+
+describe("hashAnchor", () => {
+  it("muda só quando o corpo do símbolo muda", async () => {
+    for (const [f, mk] of [["a.ts", TS], ["a.py", PY]] as const) {
+      const root = await repo({ [f]: mk("+", "*") });
+      const base = await hashAnchor(root, f, "charge");
+      expect(base, f).toMatch(/^sha256:/);
+
+      await writeFile(join(root, f), mk("+", "/")); // outra função
+      expect(await hashAnchor(root, f, "charge"), `${f} refund`).toBe(base);
+
+      const reformatted =
+        f === "a.ts"
+          ? TS("+", "*").replace("return a + 1;", "// soma\n    return   a+1;")
+          : PY("+", "*").replace("return a + 1", "# soma\n    return   a+1");
+      await writeFile(join(root, f), reformatted);
+      expect(await hashAnchor(root, f, "charge"), `${f} formato`).toBe(base);
+
+      await writeFile(join(root, f), mk("-", "*")); // corpo do símbolo
+      expect(await hashAnchor(root, f, "charge"), `${f} corpo`).not.toBe(base);
+    }
+  });
+
+  it("export não entra no hash e decorator entra", async () => {
+    const root = await repo({ "a.ts": "export function charge(a: number) { return a }\n", "a.py": "def charge(a):\n    return a\n" });
+    const ts = await hashAnchor(root, "a.ts", "charge");
+    await writeFile(join(root, "a.ts"), "function charge(a: number) { return a }\n");
+    expect(await hashAnchor(root, "a.ts", "charge")).toBe(ts);
+
+    const py = await hashAnchor(root, "a.py", "charge");
+    await writeFile(join(root, "a.py"), "@cached\ndef charge(a):\n    return a\n");
+    expect(await hashAnchor(root, "a.py", "charge")).not.toBe(py);
+  });
+
+  it("símbolo ausente devolve null", async () => {
+    const root = await repo({ "a.ts": TS("+", "*"), "a.py": PY("+", "*") });
+    expect(await hashAnchor(root, "a.ts", "nada")).toBeNull();
+    expect(await hashAnchor(root, "a.py", "nada")).toBeNull();
+  });
+
+  it("sem símbolo ou extensão não suportada usa o arquivo inteiro", async () => {
+    const src = TS("+", "*");
+    const go = "func charge() {}\nfunc refund() {}\n";
+    const root = await repo({ "a.ts": src, "a.go": go });
+    expect(await hashAnchor(root, "a.ts")).toBe(hashText(src));
+    expect(await hashAnchor(root, "a.go", "charge")).toBe(hashText(go));
+  });
+});
+
+describe("add", () => {
+  it("âncora com símbolo ausente fica sem hash e avisa", async () => {
+    const root = await repo({ "a.ts": TS("+", "*") });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await add(root, "env-fact", { scope: "team", text: "charge soma 1", anchor: ["a.ts#nada", "a.ts#charge"], check: [], tag: [], evidence: [] });
+      const [m] = await loadAll(root);
+      const [missing, ok] = m!.meta.anchors as Array<{ path: string; symbol?: string; hash?: string }>;
+      expect(missing).toEqual({ path: "a.ts", symbol: "nada" });
+      expect(ok!.hash).toBe(await hashAnchor(root, "a.ts", "charge"));
+      expect(warn.mock.calls.flat().join(" ")).toMatch(/a\.ts#nada|nada/);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("migração", () => {
+  it("hash antigo do arquivo intocado conta como não mudado", async () => {
+    const src = TS("+", "*");
+    const root = await repo({ "a.ts": src });
+    const anchors = [{ path: "a.ts", symbol: "charge", hash: hashText(src) }];
+    const m = mem({ status: "active", anchors });
+    const r = await verifyMemory(m, { root });
+    expect(r.hashChanged).toBe(false);
+    expect(r.next).toBe("active");
+
+    await writeFile(join(root, "a.ts"), TS("+", "/"));
+    const r2 = await verifyMemory(mem({ status: "active", anchors }), { root });
+    expect(r2.hashChanged).toBe(true);
+  });
+
+  it("--fix grava o hash do símbolo uma vez", async () => {
+    const src = TS("+", "*");
+    const root = await repo({ "a.ts": src });
+    const git = (...a: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: root, encoding: "utf8" }).trim();
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-qm", "init");
+    const m = mem({
+      status: "active",
+      anchors: [{ path: "a.ts", symbol: "charge", hash: hashText(src) }],
+      checks: [{ kind: "symbol-exists", target: "a.ts#charge" }],
+    });
+    const r = await verifyMemory(m, { root });
+    expect(await refreshVerified(r, { root })).toBe(true);
+    expect((m.meta.anchors[0] as { hash?: string }).hash).toBe(await hashAnchor(root, "a.ts", "charge"));
+    expect(m.meta.verified).toEqual({ at: new Date().toISOString().slice(0, 10), commit: git("rev-parse", "HEAD"), by: "deterministic" });
+
+    const before = JSON.stringify(m.meta);
+    const again = await verifyMemory(m, { root });
+    expect(await refreshVerified(again, { root })).toBe(false);
+    expect(JSON.stringify(m.meta)).toBe(before);
+  });
+});

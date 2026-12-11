@@ -166,7 +166,7 @@ export async function add(root: string, typeRaw: string, o: AddOpts): Promise<vo
     const a = parseAnchor(raw);
     if ("path" in a) {
       const h = await hashAnchor(root, a.path, a.symbol);
-      if (!h) console.warn(`aviso: ${a.path} não existe; âncora sem hash`);
+      if (!h) console.warn(`aviso: ${a.symbol ? `${a.path}#${a.symbol}` : a.path} não existe; âncora sem hash`);
       else a.hash = h;
     }
     anchors.push(a);
