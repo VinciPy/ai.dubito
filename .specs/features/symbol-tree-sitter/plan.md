@@ -77,6 +77,8 @@ schema e no design; a CLI não muda.
 | 1. dependência de parse | `web-tree-sitter@0.25.x` + `tree-sitter-typescript@0.23.2`, `tree-sitter-javascript`, `tree-sitter-python` em `packages/verify/package.json`, carregando `tree-sitter-{typescript,tsx,javascript,python}.wasm` via `require.resolve`; os build scripts nativos desses pacotes ficam fora de `onlyBuiltDependencies` (AD-002) | binding nativo `tree-sitter`: exige toolchain e prebuilds, quebra no Windows e em Node novo |
 | 2. semântica do hash de âncora com símbolo | `hash = hashText(texto de todas as declarações do símbolo, em ordem de fonte)`; o trecho é o nó da declaração, com decorators em Python e sem `export` em TS/JS; em extensão não suportada, segue o hash do arquivo (AD-001) | hash por arquivo para sempre: mantém o ruído de `suspect`; migração sem compatibilidade: gera `suspect` falso uma vez em toda memória antiga |
 
+| 1a. como os build scripts ficam desligados (achado no build) | raiz `package.json`: `"pnpm": { "neverBuiltDependencies": ["tree-sitter-typescript", "tree-sitter-javascript", "tree-sitter-python"] }`; `web-tree-sitter@~0.25.10` | `onlyBuiltDependencies`: o repo não tem essa lista, e criá-la bloquearia os scripts de todas as outras dependências |
+
 - Nothing else in this change is hard to reverse
 
 ## Criteria
