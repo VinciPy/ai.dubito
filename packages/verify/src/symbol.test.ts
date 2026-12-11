@@ -1,0 +1,217 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Check } from "@dubito/core";
+import { symbolExists, symbolSignature } from "./checks/symbol.js";
+import { findSymbol, setLanguageLoader } from "./symbols.js";
+
+async function repo(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "aimem-sym-"));
+  for (const [f, src] of Object.entries(files)) await writeFile(join(root, f), src);
+  return root;
+}
+const exists = (root: string, target: string, expect?: unknown) =>
+  symbolExists({ kind: "symbol-exists", target, ...(expect === undefined ? {} : { expect }) } as Check, { root });
+const signature = (root: string, target: string, expect?: string) =>
+  symbolSignature({ kind: "symbol-signature", target, ...(expect === undefined ? {} : { expect }) } as Check, { root });
+
+describe("symbol-exists", () => {
+  it("pass para cada forma top-level em TS, JS e Python", async () => {
+    const root = await repo({
+      "a.ts": [
+        "function fn(a: number) { return a }",
+        "class Klass {}",
+        "const arrow = (x: number) => x;",
+        "interface Iface { a: string }",
+        "type Alias = { a: string };",
+        "enum Color { Red }",
+      ].join("\n"),
+      "d.ts": "export default function dflt() {}\n",
+      "b.js": "function jsFn() {}\nconst jsExpr = function () {};\n",
+      "c.py": "def py_fn(a):\n    return a\n\nclass PyKlass:\n    pass\n",
+    });
+    const targets = [
+      "a.ts#fn", "a.ts#Klass", "a.ts#arrow", "a.ts#Iface", "a.ts#Alias", "a.ts#Color",
+      "d.ts#dflt", "b.js#jsFn", "b.js#jsExpr", "c.py#py_fn", "c.py#PyKlass",
+    ];
+    for (const t of targets) expect((await exists(root, t)).outcome, t).toBe("pass");
+  });
+
+  it("fail para nome em comentário, string ou variável local", async () => {
+    const root = await repo({
+      "a.ts": "// charge aqui\nconst s = 'charge';\nfunction outer() { const local = () => 1; return local }\n",
+      "a.py": "# charge\ns = 'charge'\ndef outer():\n    def local():\n        pass\n",
+    });
+    for (const t of ["a.ts#charge", "a.ts#local", "a.py#charge", "a.py#local"]) {
+      expect((await exists(root, t)).outcome, t).toBe("fail");
+    }
+  });
+
+  it("Classe.metodo em TS e Python", async () => {
+    const root = await repo({
+      "a.ts": "class A {\n  m(x: number) { return x }\n}\nfunction m() {}\n",
+      "a.py": "class A:\n    def m(self):\n        pass\n\ndef n():\n    pass\n",
+    });
+    expect((await exists(root, "a.ts#A.m")).outcome).toBe("pass");
+    expect((await exists(root, "a.py#A.m")).outcome).toBe("pass");
+    expect((await exists(root, "a.py#A.n")).outcome).toBe("fail");
+    expect((await exists(root, "a.ts#B.m")).outcome).toBe("fail");
+  });
+
+  it("fail com target no motivo para símbolo ou arquivo ausente", async () => {
+    const root = await repo({ "a.ts": "function f() {}\n" });
+    for (const e of [undefined, true]) {
+      for (const t of ["a.ts#nada", "sumiu.ts#f"]) {
+        const r = await exists(root, t, e);
+        expect(r.outcome, t).toBe("fail");
+        expect(r.reason).toContain(t);
+      }
+    }
+  });
+
+  it("expect false inverte o resultado", async () => {
+    const root = await repo({ "a.ts": "function f() {}\n" });
+    expect((await exists(root, "a.ts#nada", false)).outcome).toBe("pass");
+    expect((await exists(root, "a.ts#f", false)).outcome).toBe("fail");
+  });
+
+  it("as 9 extensões decidem e as outras dão unknown", async () => {
+    const ts = "function f(a) { return a }\n";
+    const exts = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+    const files: Record<string, string> = { "x.py": "def f(a):\n    return a\n", "x.go": "func f() {}\n", "x.rb": "def f; end\n" };
+    for (const e of exts) files[`x${e}`] = ts;
+    const root = await repo(files);
+    for (const e of [...exts, ".py"]) {
+      expect((await exists(root, `x${e}#f`)).outcome, e).toBe("pass");
+      expect((await exists(root, `x${e}#g`)).outcome, e).toBe("fail");
+    }
+    for (const e of [".go", ".rb"]) {
+      const r = await exists(root, `x${e}#f`);
+      expect(r.outcome).toBe("unknown");
+      expect(r.reason).toMatch(/linguagem não suportada/);
+    }
+  });
+
+  it("target sem # ou nome vazio é inválido", async () => {
+    const root = await repo({ "a.ts": "function f() {}\n" });
+    for (const t of ["a.ts", "a.ts#"]) {
+      const r = await exists(root, t);
+      expect(r.outcome, t).toBe("unknown");
+      expect(r.reason).toMatch(/target inválido/);
+    }
+  });
+
+  it("arquivo com erro de sintaxe decide sem lançar", async () => {
+    const root = await repo({
+      "a.ts": "function ok(a: number) { return a }\nfunction broken( {{{ \n",
+      "a.py": "def ok(a):\n    return a\n\ndef broken(:\n",
+    });
+    expect((await exists(root, "a.ts#ok")).outcome).toBe("pass");
+    expect((await exists(root, "a.ts#nada")).outcome).toBe("fail");
+    expect((await exists(root, "a.py#ok")).outcome).toBe("pass");
+    expect((await exists(root, "a.py#nada")).outcome).toBe("fail");
+  });
+});
+
+describe("symbol-signature", () => {
+  it("TS normaliza espaços e async e detecta tipo trocado", async () => {
+    const root = await repo({
+      "a.ts": "export async function charge(amount: Money, customer: CustomerId): Promise<Receipt> { return x }\n",
+      "b.ts": "export async function charge(amount: number, customer: CustomerId): Promise<Receipt> { return x }\n",
+    });
+    expect((await signature(root, "a.ts#charge", "(amount: Money, customer: CustomerId) => Promise<Receipt>")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#charge", "(amount:Money,customer:CustomerId)=>Promise<Receipt>")).outcome).toBe("pass");
+    expect((await signature(root, "b.ts#charge", "(amount: Money, customer: CustomerId) => Promise<Receipt>")).outcome).toBe("fail");
+  });
+
+  it("const arrow, método e vírgula final", async () => {
+    const root = await repo({
+      "a.ts": [
+        "export const pay = async (amount: Money): Promise<Receipt> => x;",
+        "class Svc {\n  run(id: string): void {}\n}",
+        "function trail(\n  a: number,\n  b: string,\n): boolean { return true }",
+        "const one = x => x;",
+      ].join("\n"),
+    });
+    expect((await signature(root, "a.ts#pay", "(amount: Money) => Promise<Receipt>")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#Svc.run", "(id: string) => void")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#trail", "(a: number, b: string) => boolean")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#one", "(x)")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#pay", "(amount: Money) => Receipt")).outcome).toBe("fail");
+  });
+
+  it("Python com self, default e sem retorno", async () => {
+    const root = await repo({
+      "a.py": "class Billing:\n    def charge(self, amount: Money) -> Receipt:\n        pass\n\ndef f(a, b=1):\n    pass\n",
+    });
+    expect((await signature(root, "a.py#Billing.charge", "(self, amount: Money) -> Receipt")).outcome).toBe("pass");
+    expect((await signature(root, "a.py#f", "(a, b=1)")).outcome).toBe("pass");
+    expect((await signature(root, "a.py#f", "(a, b=1) -> None")).outcome).toBe("fail");
+  });
+
+  it("fail cita assinatura encontrada e esperada", async () => {
+    const root = await repo({ "a.ts": "function f(a: number): string { return '' }\n" });
+    const r = await signature(root, "a.ts#f", "(a: string) => string");
+    expect(r.outcome).toBe("fail");
+    expect(r.reason).toContain("(a: number) => string");
+    expect(r.reason).toContain("(a: string) => string");
+  });
+
+  it("overload passa se alguma declaração bater", async () => {
+    const root = await repo({
+      "a.ts": "function f(a: string): string;\nfunction f(a: number): number;\nfunction f(a: any): any { return a }\n",
+    });
+    expect((await signature(root, "a.ts#f", "(a: number) => number")).outcome).toBe("pass");
+    expect((await signature(root, "a.ts#f", "(a: boolean) => boolean")).outcome).toBe("fail");
+  });
+
+  it("ausente falha e não chamável ou sem expect dá unknown", async () => {
+    const root = await repo({
+      "a.ts": "function f(a: number) {}\nclass K {}\ninterface I { a: 1 }\ntype T = string;\nconst X = 1;\n",
+      "a.go": "func f() {}\n",
+    });
+    expect((await signature(root, "a.ts#nada", "()")).outcome).toBe("fail");
+    expect((await signature(root, "sumiu.ts#f", "()")).outcome).toBe("fail");
+    for (const [t, e] of [["a.ts#f", undefined], ["a.ts#K", "()"], ["a.ts#I", "()"], ["a.ts#T", "()"], ["a.ts#X", "()"], ["a.go#f", "()"]] as const) {
+      const r = await signature(root, t, e);
+      expect(r.outcome, t).toBe("unknown");
+      expect(r.reason, t).toBeTruthy();
+    }
+  });
+});
+
+describe("parser", () => {
+  afterEach(() => setLanguageLoader(null));
+
+  it("carrega as 4 gramáticas e aguenta chamadas simultâneas a frio", async () => {
+    setLanguageLoader(null); // cache vazio: começa a frio
+    const cases: Array<[string, string]> = [
+      ["a.ts", "function f(a: number) {}"],
+      ["a.tsx", "function f(a: number) { return <div/> }"],
+      ["a.js", "function f(a) {}"],
+      ["a.py", "def f(a):\n    pass\n"],
+    ];
+    const runs = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => findSymbol(cases[i % 4]![1], cases[i % 4]![0], "f")),
+    );
+    for (const [i, decls] of runs.entries()) {
+      expect(decls.length, cases[i % 4]![0]).toBe(1);
+      expect(decls).toEqual(runs[i % 4]);
+    }
+  });
+
+  it("falha ao carregar gramática dá unknown sem lançar", async () => {
+    const { hashAnchor, hashText } = await import("./hash.js");
+    setLanguageLoader(async () => {
+      throw new Error("wasm quebrado");
+    });
+    const src = "function f(a: number) {}\nfunction g() {}\n";
+    const root = await repo({ "a.ts": src });
+    for (const r of [await exists(root, "a.ts#f"), await signature(root, "a.ts#f", "(a: number)")]) {
+      expect(r.outcome).toBe("unknown");
+      expect(r.reason).toContain("wasm quebrado");
+    }
+    expect(await hashAnchor(root, "a.ts", "f")).toBe(hashText(src));
+  });
+});

@@ -1,0 +1,198 @@
+import { createRequire } from "node:module";
+import { extname } from "node:path";
+import { Language, Parser, type Node } from "web-tree-sitter";
+
+export type Lang = "typescript" | "tsx" | "javascript" | "python";
+
+const byExt: Record<string, Lang> = {
+  ".ts": "typescript",
+  ".mts": "typescript",
+  ".cts": "typescript",
+  ".tsx": "tsx",
+  ".js": "javascript",
+  ".jsx": "javascript",
+  ".mjs": "javascript",
+  ".cjs": "javascript",
+  ".py": "python",
+};
+
+const wasm: Record<Lang, string> = {
+  typescript: "tree-sitter-typescript/tree-sitter-typescript.wasm",
+  tsx: "tree-sitter-typescript/tree-sitter-tsx.wasm",
+  javascript: "tree-sitter-javascript/tree-sitter-javascript.wasm",
+  python: "tree-sitter-python/tree-sitter-python.wasm",
+};
+
+export function langOf(path: string): Lang | null {
+  return byExt[extname(path).toLowerCase()] ?? null;
+}
+
+/** Uma declaração do símbolo: o trecho que entra no hash e, se chamável, a assinatura. */
+export interface Decl {
+  text: string;
+  signature: string | null;
+}
+
+type Loader = (lang: Lang) => Promise<Language>;
+
+const require = createRequire(import.meta.url);
+let init: Promise<void> | null = null;
+const defaultLoader: Loader = async (lang) => {
+  init ??= Parser.init();
+  await init;
+  return Language.load(require.resolve(wasm[lang]));
+};
+let loader: Loader = defaultLoader;
+const cache = new Map<Lang, Promise<Language>>();
+
+/** Troca o carregador de gramáticas e esvazia o cache; `null` volta ao padrão. Usado nos testes. */
+export function setLanguageLoader(l: Loader | null): void {
+  loader = l ?? defaultLoader;
+  cache.clear();
+}
+
+function language(lang: Lang): Promise<Language> {
+  let p = cache.get(lang);
+  if (!p) {
+    p = loader(lang);
+    p.catch(() => cache.delete(lang)); // não guarda a falha: a próxima chamada tenta de novo
+    cache.set(lang, p);
+  }
+  return p;
+}
+
+/**
+ * Declarações de `name` (top-level ou `Classe.metodo`) em `src`, em ordem de fonte.
+ * Lança se a gramática não carrega; quem chama decide o que fazer.
+ */
+export async function findSymbol(src: string, path: string, name: string): Promise<Decl[]> {
+  const lang = langOf(path);
+  if (!lang) throw new Error(`linguagem não suportada: ${path}`);
+  const language_ = await language(lang);
+  const parser = new Parser();
+  try {
+    parser.setLanguage(language_);
+    const tree = parser.parse(src);
+    if (!tree) return [];
+    try {
+      const [owner, member] = name.includes(".") ? name.split(".", 2) : [null, name];
+      const top = lang === "python" ? pyTop(tree.rootNode) : jsTop(tree.rootNode);
+      if (!owner) return top.filter((d) => d.name === member).map((d) => d.decl);
+      const out: Decl[] = [];
+      for (const d of top) if (d.name === owner && d.members) out.push(...d.members(member!));
+      return out;
+    } finally {
+      tree.delete();
+    }
+  } finally {
+    parser.delete();
+  }
+}
+
+interface Top {
+  name: string;
+  decl: Decl;
+  members?: (name: string) => Decl[];
+}
+
+const named = (n: Node): Node[] => n.namedChildren.filter((c): c is Node => c !== null);
+
+function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->"): string | null {
+  if (!params) return null;
+  const p = params.type === "identifier" ? `(${params.text})` : params.text;
+  const r = ret?.text.replace(/^:\s*/, "");
+  return r ? `${p} ${arrow} ${r}` : p;
+}
+
+const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>");
+
+function jsTop(root: Node): Top[] {
+  const out: Top[] = [];
+  for (let n of named(root)) {
+    if (n.type === "export_statement") {
+      const inner = n.childForFieldName("declaration") ?? n.childForFieldName("value");
+      if (!inner) continue;
+      n = inner;
+    }
+    const name = n.childForFieldName("name")?.text;
+    switch (n.type) {
+      case "function_declaration":
+      case "generator_function_declaration":
+      case "function_signature":
+      case "function_expression":
+        if (name) out.push({ name, decl: { text: n.text, signature: jsSig(n) } });
+        break;
+      case "class_declaration":
+      case "abstract_class_declaration":
+      case "class": {
+        if (!name) break;
+        const body = n.childForFieldName("body");
+        out.push({
+          name,
+          decl: { text: n.text, signature: null },
+          members: (m) =>
+            (body ? named(body) : [])
+              .filter((c) => (c.type === "method_definition" || c.type === "method_signature") && c.childForFieldName("name")?.text === m)
+              .map((c) => ({ text: c.text, signature: jsSig(c) })),
+        });
+        break;
+      }
+      case "interface_declaration":
+      case "type_alias_declaration":
+      case "enum_declaration":
+        if (name) out.push({ name, decl: { text: n.text, signature: null } });
+        break;
+      case "lexical_declaration":
+      case "variable_declaration":
+        for (const v of named(n)) {
+          if (v.type !== "variable_declarator") continue;
+          const id = v.childForFieldName("name");
+          if (id?.type !== "identifier") continue;
+          const value = v.childForFieldName("value");
+          const fn = value && ["arrow_function", "function_expression", "function", "generator_function"].includes(value.type);
+          out.push({ name: id.text, decl: { text: n.text, signature: fn ? jsSig(value) : null } });
+        }
+        break;
+    }
+  }
+  return out;
+}
+
+function pyDef(n: Node): { def: Node; whole: Node } | null {
+  if (n.type === "decorated_definition") {
+    const def = n.childForFieldName("definition");
+    return def ? { def, whole: n } : null;
+  }
+  return n.type === "function_definition" || n.type === "class_definition" ? { def: n, whole: n } : null;
+}
+
+const pySig = (def: Node) => sig(def.childForFieldName("parameters"), def.childForFieldName("return_type"), "->");
+
+function pyTop(root: Node): Top[] {
+  const out: Top[] = [];
+  for (const n of named(root)) {
+    const d = pyDef(n);
+    const name = d?.def.childForFieldName("name")?.text;
+    if (!d || !name) continue;
+    if (d.def.type === "function_definition") {
+      out.push({ name, decl: { text: d.whole.text, signature: pySig(d.def) } });
+      continue;
+    }
+    const body = d.def.childForFieldName("body");
+    out.push({
+      name,
+      decl: { text: d.whole.text, signature: null },
+      members: (m) =>
+        (body ? named(body) : [])
+          .map(pyDef)
+          .filter((x): x is { def: Node; whole: Node } => x?.def.type === "function_definition" && x.def.childForFieldName("name")?.text === m)
+          .map((x) => ({ text: x.whole.text, signature: pySig(x.def) })),
+    });
+  }
+  return out;
+}
+
+/** Forma comparável de uma assinatura: sem espaço em branco e sem vírgula antes de `)`. */
+export function normalizeSignature(s: string): string {
+  return s.replace(/\s+/g, "").replace(/,\)/g, ")");
+}

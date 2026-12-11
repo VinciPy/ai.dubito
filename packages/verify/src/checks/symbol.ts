@@ -1,5 +1,52 @@
-import type { Verifier } from "../types.js";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Check } from "@dubito/core";
+import { findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
+import type { CheckResult, Ctx, Verifier } from "../types.js";
 
-// Fase 2: tree-sitter (TS/JS, Python). Até lá, devolve unknown para a cascata seguir.
-export const symbolExists: Verifier = async () => ({ outcome: "unknown", reason: "symbol-exists: não implementado" });
-export const symbolSignature: Verifier = async () => ({ outcome: "unknown", reason: "symbol-signature: não implementado" });
+type Lookup = { decls: Decl[] } | { result: CheckResult };
+
+/** Resolve `arquivo#nome`; arquivo ausente conta como símbolo ausente. */
+async function lookup(kind: string, check: Check, root: string): Promise<Lookup> {
+  const i = check.target.indexOf("#");
+  const path = i < 0 ? "" : check.target.slice(0, i);
+  const name = i < 0 ? "" : check.target.slice(i + 1);
+  if (!path || !name) return { result: { outcome: "unknown", reason: `${kind}: target inválido "${check.target}" (use arquivo#nome)` } };
+  if (!langOf(path)) return { result: { outcome: "unknown", reason: `${kind}: linguagem não suportada (${path})` } };
+  let src: string;
+  try {
+    src = await readFile(join(root, path), "utf8");
+  } catch {
+    return { decls: [] };
+  }
+  try {
+    return { decls: await findSymbol(src, path, name) };
+  } catch (e) {
+    return { result: { outcome: "unknown", reason: `${kind}: falha ao ler ${path}: ${(e as Error).message}` } };
+  }
+}
+
+/** expect: true (padrão) ou false; aceita também "false" vindo da CLI. */
+export const symbolExists: Verifier = async (check, { root }: Ctx) => {
+  const r = await lookup("symbol-exists", check, root);
+  if ("result" in r) return r.result;
+  const want = !(check.expect === false || check.expect === "false");
+  const found = r.decls.length > 0;
+  if (found === want) return { outcome: "pass" };
+  return { outcome: "fail", reason: `${check.target} ${want ? "não existe mais" : "passou a existir"}` };
+};
+
+/** expect: "(params) => Ret" (TS/JS) ou "(params) -> Ret" (Python), comparado sem espaços. */
+export const symbolSignature: Verifier = async (check, { root }: Ctx) => {
+  if (typeof check.expect !== "string" || !check.expect.trim()) {
+    return { outcome: "unknown", reason: "symbol-signature: sem expect com a assinatura esperada" };
+  }
+  const r = await lookup("symbol-signature", check, root);
+  if ("result" in r) return r.result;
+  if (r.decls.length === 0) return { outcome: "fail", reason: `${check.target} não existe mais` };
+  const sigs = r.decls.map((d) => d.signature).filter((s): s is string => s !== null);
+  if (sigs.length === 0) return { outcome: "unknown", reason: `symbol-signature: ${check.target} não é chamável` };
+  const want = normalizeSignature(check.expect);
+  if (sigs.some((s) => normalizeSignature(s) === want)) return { outcome: "pass" };
+  return { outcome: "fail", reason: `${check.target}: assinatura ${sigs.join(" | ")}, esperada ${check.expect}` };
+};
