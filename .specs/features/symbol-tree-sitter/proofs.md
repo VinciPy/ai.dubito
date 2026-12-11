@@ -1,6 +1,6 @@
 # symbol-tree-sitter proofs
 
-**HEAD**: 1f49276
+**HEAD**: 26c9f1e
 **Tree**: dirty - Cargo.lock
 **Shell**: /bin/sh
 **Result**: 28 pass, 0 fail
@@ -54,6 +54,6 @@
 
  Test Files  2 passed (2)
       Tests  24 passed (24)
-   Start at  20:49:36
-   Duration  684ms (transform 238ms, setup 0ms, collect 384ms, tests 250ms, environment 0ms, prepare 141ms)
+   Start at  20:50:14
+   Duration  637ms (transform 212ms, setup 0ms, collect 358ms, tests 232ms, environment 0ms, prepare 110ms)
 ```
