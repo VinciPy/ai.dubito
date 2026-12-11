@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-22 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+26 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -90,6 +90,12 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor com v�
 
 **C24** - `a.ts#.A`, `a.ts#A.` e `a.ts#A.s.zzz` dão `unknown` com motivo `target inválido`, também quando `A.s` existe (AC 6)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > target sem # ou nome vazio é inválido
+
+**C25** - Em TS, `A.m` dá `fail` quando `A` existe sem `m` e `m` é função top-level; dá `pass` quando `m` é campo com arrow (`m = (x: number): void => {}`) e `fail` para campo sem função (`n = 1`); a assinatura do campo compara como a de um método (AC 2, AC 8)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > Classe.metodo em TS e Python
+
+**C26** - O aviso de `dubito add` para âncora com símbolo ausente é `a.ts#nada não existe; âncora sem hash` (AC 13)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com símbolo ausente fica sem hash e avisa
 
 ## Coverage
 

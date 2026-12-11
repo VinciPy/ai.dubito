@@ -57,6 +57,12 @@ describe("symbol-exists", () => {
     expect((await exists(root, "a.py#A.m")).outcome).toBe("pass");
     expect((await exists(root, "a.py#A.n")).outcome).toBe("fail");
     expect((await exists(root, "a.ts#B.m")).outcome).toBe("fail");
+    const fora = await repo({ "a.ts": "class A {\n  other() {}\n}\nfunction m() {}\n" });
+    expect((await exists(fora, "a.ts#A.m")).outcome).toBe("fail"); // m existe, mas fora de A
+    const campo = await repo({ "a.ts": "class A {\n  m = (x: number): void => {};\n  n = 1;\n}\n" });
+    expect((await exists(campo, "a.ts#A.m")).outcome).toBe("pass");
+    expect((await exists(campo, "a.ts#A.n")).outcome).toBe("fail"); // campo sem função não é método
+    expect((await signature(campo, "a.ts#A.m", "(x: number) => void")).outcome).toBe("pass");
   });
 
   it("fail com target no motivo para símbolo ou arquivo ausente", async () => {

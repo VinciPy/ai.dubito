@@ -83,7 +83,7 @@ describe("add", () => {
       const [missing, ok] = m!.meta.anchors as Array<{ path: string; symbol?: string; hash?: string }>;
       expect(missing).toEqual({ path: "a.ts", symbol: "nada" });
       expect(ok!.hash).toBe(await hashAnchor(root, "a.ts", "charge"));
-      expect(warn.mock.calls.flat().join(" ")).toMatch(/a\.ts#nada|nada/);
+      expect(warn.mock.calls.flat().join(" ")).toContain("a.ts#nada não existe; âncora sem hash");
     } finally {
       vi.restoreAllMocks();
     }

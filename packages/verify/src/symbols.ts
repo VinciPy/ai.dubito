@@ -106,6 +106,7 @@ function sig(params: Node | null, ret: Node | null, arrow: "=>" | "->"): string 
   return r ? `${p} ${arrow} ${r}` : p;
 }
 
+const FN_VALUES = ["arrow_function", "function_expression", "function", "generator_function"];
 const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>");
 
 function jsTop(root: Node): Top[] {
@@ -134,8 +135,18 @@ function jsTop(root: Node): Top[] {
           decl: { text: n.text, signature: null },
           members: (m) =>
             (body ? named(body) : [])
-              .filter((c) => (c.type === "method_definition" || c.type === "method_signature") && c.childForFieldName("name")?.text === m)
-              .map((c) => ({ text: c.text, signature: jsSig(c) })),
+              .flatMap((c): Decl[] => {
+                if (c.type === "method_definition" || c.type === "method_signature") {
+                  return c.childForFieldName("name")?.text === m ? [{ text: c.text, signature: jsSig(c) }] : [];
+                }
+                // campo com função: `m = () => ...` (TS: public_field_definition, JS: field_definition)
+                if (c.type === "public_field_definition" || c.type === "field_definition") {
+                  const key = c.childForFieldName("name") ?? c.childForFieldName("property");
+                  const value = c.childForFieldName("value");
+                  if (key?.text === m && value && FN_VALUES.includes(value.type)) return [{ text: c.text, signature: jsSig(value) }];
+                }
+                return [];
+              }),
         });
         break;
       }
@@ -151,7 +162,7 @@ function jsTop(root: Node): Top[] {
           const id = v.childForFieldName("name");
           if (id?.type !== "identifier") continue;
           const value = v.childForFieldName("value");
-          const fn = value && ["arrow_function", "function_expression", "function", "generator_function"].includes(value.type);
+          const fn = value && FN_VALUES.includes(value.type);
           out.push({ name: id.text, decl: { text: `${n.child(0)?.text ?? ""} ${v.text}`, signature: fn ? jsSig(value) : null } });
         }
         break;
