@@ -38,7 +38,10 @@ type Loader = (lang: Lang) => Promise<Language>;
 const require = createRequire(import.meta.url);
 let init: Promise<void> | null = null;
 const defaultLoader: Loader = async (lang) => {
-  init ??= Parser.init();
+  init ??= Parser.init().catch((e) => {
+    init = null; // não guarda a falha: a próxima chamada tenta de novo
+    throw e;
+  });
   await init;
   return Language.load(require.resolve(wasm[lang]));
 };
@@ -55,7 +58,11 @@ function language(lang: Lang): Promise<Language> {
   let p = cache.get(lang);
   if (!p) {
     p = loader(lang);
-    p.catch(() => cache.delete(lang)); // não guarda a falha: a próxima chamada tenta de novo
+    const mine = p;
+    // não guarda a falha (a próxima chamada tenta de novo), mas só apaga a própria entrada
+    mine.catch(() => {
+      if (cache.get(lang) === mine) cache.delete(lang);
+    });
     cache.set(lang, p);
   }
   return p;

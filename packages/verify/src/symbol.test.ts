@@ -1,7 +1,9 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { createRequire } from "node:module";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Language } from "web-tree-sitter";
 import type { Check } from "@dubito/core";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { findSymbol, setLanguageLoader } from "./symbols.js";
@@ -220,5 +222,42 @@ describe("parser", () => {
     }
     expect(await hashAnchor(root, "a.ts", "f")).toBeNull(); // nunca um hash de outra natureza
     expect(await hashAnchor(root, "a.ts")).toBe(hashText(src)); // sem símbolo segue o arquivo inteiro
+  });
+});
+
+describe("carregador de gramáticas", () => {
+  afterEach(() => {
+    setLanguageLoader(null);
+    vi.restoreAllMocks();
+  });
+
+  it("falha de Parser.init não fica guardada e a próxima chamada tenta de novo", async () => {
+    vi.resetModules();
+    const { Parser } = await import("web-tree-sitter");
+    const real = Parser.init.bind(Parser);
+    const init = vi.spyOn(Parser, "init").mockRejectedValueOnce(new Error("init quebrou")).mockImplementation(real);
+    const fresh = await import("./symbols.js");
+    await expect(fresh.findSymbol("function f() {}", "a.ts", "f")).rejects.toThrow("init quebrou");
+    const decls = await fresh.findSymbol("function f() {}", "a.ts", "f");
+    expect(decls).toHaveLength(1);
+    expect(init).toHaveBeenCalledTimes(2);
+  });
+
+  it("falha tardia de um carregador antigo não apaga o cache do carregador novo", async () => {
+    const req = createRequire(import.meta.url);
+    let calls = 0;
+    const good = async () => {
+      calls++;
+      return Language.load(req.resolve("tree-sitter-typescript/tree-sitter-typescript.wasm"));
+    };
+    let fail!: (e: Error) => void;
+    setLanguageLoader(() => new Promise((_, rej) => (fail = rej)));
+    const old = findSymbol("function f() {}", "a.ts", "f").catch((e: Error) => e);
+    setLanguageLoader(good);
+    await findSymbol("function f() {}", "a.ts", "f");
+    fail(new Error("antigo falhou"));
+    expect(await old).toBeInstanceOf(Error);
+    await findSymbol("function f() {}", "a.ts", "f");
+    expect(calls).toBe(1);
   });
 });

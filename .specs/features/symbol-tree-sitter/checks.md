@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-29 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+31 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -105,6 +105,10 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e 
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add com gramática indisponível > não grava hash de arquivo inteiro na âncora com símbolo
 **C29** - Âncora antiga com símbolo ausente (typo ou removido) e hash do arquivo inteiro ainda igual ao gravado conta como mudada (`hashChanged = true`); o fallback só vale com o símbolo existente (AC 15, AC 13)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > símbolo ausente não herda o hash antigo do arquivo
+**C30** - Se `Parser.init()` falha, a falha não fica guardada e a chamada seguinte tenta de novo e funciona (Landing door 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > carregador de gramáticas > falha de Parser.init não fica guardada e a próxima chamada tenta de novo
+**C31** - A falha tardia de um carregador substituído por `setLanguageLoader` não apaga a entrada do cache do carregador novo (Landing door 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > carregador de gramáticas > falha tardia de um carregador antigo não apaga o cache do carregador novo
 
 ## Coverage
 
@@ -123,7 +127,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > sím
 | comentários no trecho, AC 12 e 14 (4) | `//` de Python C27 · `#` no fim da linha C27 · campo privado `#n` C27 · arquivo inteiro inalterado C27 | - |
 | gramática indisponível, AC 13 e 14 (2) | com símbolo C22 C28 · sem símbolo C28 | - |
 | fallback de migração, AC 15 (2) | símbolo existe C19 · símbolo ausente C29 | - |
-| Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
+| carregamento da gramática, door 1 (2) | `Parser.init` rejeitado C30 · cache novo preservado C31 | - |
+| Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 
 ## Swept
