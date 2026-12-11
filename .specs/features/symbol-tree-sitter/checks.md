@@ -1,0 +1,119 @@
+# symbol-* com tree-sitter checks
+
+Build: `pnpm typecheck`
+Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
+Plan: `.specs/features/symbol-tree-sitter/plan.md`
+
+22 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+
+## Checks
+
+### S1 - `symbol-exists` decide
+
+**C1** - `symbol-exists` dá `pass` para cada forma top-level: TS `function`, `class`, `const` com arrow, `interface`, `type`, `enum`, `export default function`; JS `function` e `const` com function expression; Python `def` e `class` (AC 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > pass para cada forma top-level em TS, JS e Python
+
+**C2** - `symbol-exists` dá `fail` quando o nome aparece só em comentário, só em string ou só como variável local dentro de outra função (AC 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > fail para nome em comentário, string ou variável local
+
+**C3** - `Classe.metodo` dá `pass` em TS e em Python quando o método está na classe, e `fail` quando `m` é função top-level fora de `A` (AC 2)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > Classe.metodo em TS e Python
+
+**C4** - Símbolo ausente e arquivo ausente dão `fail` com o `target` no motivo, com `expect` ausente e com `expect: true` (AC 3)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > fail com target no motivo para símbolo ou arquivo ausente
+
+**C5** - Com `expect: false`, símbolo ausente dá `pass` e presente dá `fail` (AC 4)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > expect false inverte o resultado
+
+**C6** - Cada uma das 9 extensões (`.ts .tsx .mts .cts .js .jsx .mjs .cjs .py`) decide, e `.go` e `.rb` dão `unknown` com motivo `linguagem não suportada` (AC 5)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > as 9 extensões decidem e as outras dão unknown
+
+**C7** - `target` sem `#` e `target` `arquivo#` dão `unknown` com motivo `target inválido` (AC 6)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > target sem # ou nome vazio é inválido
+
+**C8** - Arquivo com erro de sintaxe depois da declaração de `ok` dá `pass` para `ok`, `fail` para um nome ausente, e não lança (AC 7)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > arquivo com erro de sintaxe decide sem lançar
+
+### S2 - `symbol-signature` decide
+
+**C9** - TS `async function charge(amount: Money, customer: CustomerId): Promise<Receipt>` dá `pass` contra `(amount: Money, customer: CustomerId) => Promise<Receipt>` e contra a versão sem espaços, e `fail` com `amount: number` no código (AC 8)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > TS normaliza espaços e async e detecta tipo trocado
+
+**C10** - `const` com arrow, método de classe TS e vírgula final nos params comparam pela mesma forma `(params) => Ret` (AC 8)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > const arrow, método e vírgula final
+
+**C11** - Python `def charge(self, amount: Money) -> Receipt` dá `pass` contra `(self, amount: Money) -> Receipt`; `def f(a, b=1)` dá `pass` contra `(a, b=1)` e `fail` contra `(a, b=1) -> None` (AC 8)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > Python com self, default e sem retorno
+
+**C12** - Assinatura diferente dá `fail` com a encontrada e a esperada no motivo (AC 9)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > fail cita assinatura encontrada e esperada
+
+**C13** - Overloads TS: `expect` igual à segunda declaração dá `pass`; igual a nenhuma dá `fail` (AC 10)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > overload passa se alguma declaração bater
+
+**C14** - Símbolo ou arquivo ausente dá `fail`; sem `expect`, com classe, `interface`, `type` ou `const X = 1`, e com `.go`, dá `unknown` com motivo (AC 11)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-signature > ausente falha e não chamável ou sem expect dá unknown
+
+### S3 - hash da âncora cobre só o símbolo
+
+**C15** - `hashAnchor(path, "charge")`: igual depois de editar `refund` no mesmo arquivo, igual depois de só reformatar ou comentar `charge`, diferente depois de trocar `+` por `-` no corpo de `charge`; vale em TS e em Python (AC 12)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor > muda só quando o corpo do símbolo muda
+
+**C16** - Adicionar ou remover `export` de `charge` não muda o hash; adicionar um decorator em Python muda (AC 12, Landing door 2)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor > export não entra no hash e decorator entra
+
+**C17** - Símbolo ausente: `hashAnchor` devolve `null`, e `dubito add --anchor arquivo#nada` grava a âncora sem `hash` e imprime um aviso (AC 13)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor > símbolo ausente devolve null
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com símbolo ausente fica sem hash e avisa
+
+**C18** - Sem `symbol`, e com `symbol` em `.go`, o hash é igual a `hashText` do arquivo inteiro (AC 14)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor > sem símbolo ou extensão não suportada usa o arquivo inteiro
+
+**C19** - Memória `active` com âncora `arquivo#charge` e hash gravado do arquivo inteiro, arquivo intocado: `verifyMemory` dá `hashChanged: false` e `next: active`; editada outra função do arquivo, `hashChanged: true` (AC 15)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > hash antigo do arquivo intocado conta como não mudado
+
+**C20** - Na mesma memória com hash antigo e check `pass`, `refreshVerified` grava o hash do símbolo e atualiza `verified`; uma segunda chamada devolve `false` e não muda nada (AC 15)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > --fix grava o hash do símbolo uma vez
+
+### Landing e varredura
+
+**C21** - As 4 gramáticas (`typescript`, `tsx`, `javascript`, `python`) carregam de `web-tree-sitter`, e 10 chamadas simultâneas a frio resolvem com o mesmo resultado (Landing door 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > carrega as 4 gramáticas e aguenta chamadas simultâneas a frio
+
+**C22** - Se a gramática falha ao carregar, os dois checks dão `unknown` com o erro no motivo e `hashAnchor` usa o arquivo inteiro, sem lançar (Landing door 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown sem lançar
+
+## Coverage
+
+| Set (size) | Member -> proof | Unproven |
+| --- | --- | --- |
+| formas top-level, AC 1 (11) | TS `function` C1 · `class` C1 · `const` arrow C1 · `interface` C1 · `type` C1 · `enum` C1 · `export default function` C1 · JS `function` C1 · JS function expression C1 · Py `def` C1 · Py `class` C1 | - |
+| falsos positivos, AC 1 (3) | comentário C2 · string C2 · variável local C2 | - |
+| `Classe.metodo`, AC 2 (3) | TS C3 · Python C3 · fora da classe C3 | - |
+| extensões, AC 5 (11) | `.ts` C6 · `.tsx` C6 · `.mts` C6 · `.cts` C6 · `.js` C6 · `.jsx` C6 · `.mjs` C6 · `.cjs` C6 · `.py` C6 · `.go` C6 · `.rb` C6 | - |
+| resultados de `symbol-exists` (3) | pass C1 · fail C2 C4 · unknown C6 C7 C22 | - |
+| exemplos de assinatura, AC 8 (6) | TS com espaços C9 · TS sem espaços C9 · `amount: number` C9 · `self` C11 · `(a, b=1)` C11 · `-> None` C11 | - |
+| unknown de `symbol-signature`, AC 11 (5) | sem `expect` C14 · classe C14 · `interface`/`type` C14 · `const X = 1` C14 · `.go` C14 | - |
+| exemplos do hash, AC 12 (3) | outra função C15 · reformatar C15 · corpo C15 | - |
+| leitores de `hashAnchor` (4) | `verifyMemory` C19 · `refreshVerified` C20 · `dubito add` C17 · `judgeSuspects` C18 (mesma função, nada de específico ao LLM) | - |
+| Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
+| gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
+
+## Swept
+
+- validation: C6, C7
+- failure modes: C8, C22
+- idempotency: C20
+- authorization: n/a - leitura local de arquivos do repo, sem chamador externo
+- concurrency: C21
+- data lifecycle: C19, C20 (migração na leitura, sem backfill)
+- dependency failure: C22
+- state transitions: C19 (memória antiga não vira `suspect`), C5
+- observability: C4, C12, C22 (motivo em todo `fail`/`unknown`); n/a métricas - o verify não emite métricas
+
+## Handoff
+
+- **Settled mid-build:** none
+- **Dispatched:** none
+- **Boundary:** none closed yet
+- **Abandoned:** none
