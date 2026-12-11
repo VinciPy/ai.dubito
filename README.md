@@ -128,9 +128,9 @@ de float causou diferença de centavos na fatura (revert 4a7c21e).
 | `grep` | padrão presente/ausente num glob | ✅ |
 | `command` | comando sai com o código esperado | 🚧 desabilitado, devolve `unknown` |
 | `data` | consulta SQL sobre dado versionado, com `min_n` e histerese ([proposta](docs/proposta-check-data.md)) | ✅ |
-| `symbol-exists` / `symbol-signature` | símbolo e assinatura via tree-sitter | 🚧 devolve `unknown` |
+| `symbol-exists` / `symbol-signature` | símbolo (`arquivo#nome` ou `arquivo#Classe.metodo`) e assinatura via tree-sitter, em TS/JS e Python | ✅ |
 
-O frescor não é um check: cada `anchors[].hash` guarda o hash do código ancorado, e o `verify` só roda os checks quando ele muda.
+O frescor não é um check: cada `anchors[].hash` guarda o hash do código ancorado, e o `verify` só roda os checks quando ele muda. Numa âncora com `symbol`, o hash cobre só a declaração do símbolo, então mexer em outra função do arquivo não dispara nada.
 
 ## CLI
 
@@ -192,7 +192,7 @@ Projeto na **Fase 2** do [roadmap](docs/design.md#repositório-roadmap-e-riscos)
 | 2 | parser do Codex | ⏳ |
 | 2 | hook pre-edit em Rust | ✅ |
 | 2 | check `data` + adaptador JUnit, `verify --llm` e `--fix` | ✅ |
-| 2 | `symbol-*` com tree-sitter (TS/JS, Python) | 🚧 próximo |
+| 2 | `symbol-*` com tree-sitter (TS/JS, Python) | ✅ |
 | 2 | `verify` no CI (workflow a fazer) | ⏳ |
 | 2 | uso do hook no `stats` | ⏳ |
 | 3 | harness de replay (`packages/eval`), números no README, dream via PR, MCP de busca | ⏳ |
