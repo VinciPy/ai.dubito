@@ -127,6 +127,13 @@ describe("migração", () => {
     expect(r2.hashChanged).toBe(true);
   });
 
+  it("símbolo ausente não herda o hash antigo do arquivo", async () => {
+    const src = TS("+", "*");
+    const root = await repo({ "a.ts": src });
+    const m = mem({ status: "active", anchors: [{ path: "a.ts", symbol: "nada", hash: hashText(src) }] });
+    expect((await verifyMemory(m, { root })).hashChanged).toBe(true);
+  });
+
   it("--fix grava o hash do símbolo uma vez", async () => {
     const src = TS("+", "*");
     const root = await repo({ "a.ts": src });

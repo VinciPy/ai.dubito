@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-28 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+29 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -103,6 +103,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e comentários > só comentários da linguagem saem do trecho (nós comment, não regex)
 **C28** - Com gramática que não carrega, `dubito add --anchor arquivo#símbolo` grava a âncora sem hash (nunca o hash do arquivo inteiro), enquanto a âncora sem símbolo segue com o hash do arquivo (AC 13, AC 14)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add com gramática indisponível > não grava hash de arquivo inteiro na âncora com símbolo
+**C29** - Âncora antiga com símbolo ausente (typo ou removido) e hash do arquivo inteiro ainda igual ao gravado conta como mudada (`hashChanged = true`); o fallback só vale com o símbolo existente (AC 15, AC 13)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > símbolo ausente não herda o hash antigo do arquivo
 
 ## Coverage
 
@@ -120,6 +122,7 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add com gramátic
 | leitores do achado do Verifier (4) | multi-declarador C23 · nome inválido C24 · campo arrow C25 · aviso do add C26 | - |
 | comentários no trecho, AC 12 e 14 (4) | `//` de Python C27 · `#` no fim da linha C27 · campo privado `#n` C27 · arquivo inteiro inalterado C27 | - |
 | gramática indisponível, AC 13 e 14 (2) | com símbolo C22 C28 · sem símbolo C28 | - |
+| fallback de migração, AC 15 (2) | símbolo existe C19 · símbolo ausente C29 | - |
 | Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

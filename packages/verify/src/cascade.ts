@@ -47,8 +47,9 @@ export async function verifyMemory(m: Memory, ctx: Ctx): Promise<VerifyReport> {
     if (!("path" in a) || !a.hash) continue;
     const now = await hashAnchor(ctx.root, a.path, a.symbol);
     if (now === a.hash) continue;
-    // Hash gravado antes do hash por símbolo: se ainda bate com o arquivo inteiro, nada mudou.
-    if (a.symbol && (await hashAnchor(ctx.root, a.path)) === a.hash) continue;
+    // Hash gravado antes do hash por símbolo: se ainda bate com o arquivo inteiro, nada mudou
+    // (só vale se o símbolo existe; sem ele a âncora mudou).
+    if (a.symbol && now !== null && (await hashAnchor(ctx.root, a.path)) === a.hash) continue;
     hashChanged = true;
   }
   // Para memórias empíricas, o dado é a âncora.

@@ -33,7 +33,7 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
 4. `hashAnchor` (exists) - com `symbol` em linguagem suportada, devolve o hash do trecho
    (door 2)
 5. `verifyMemory` (exists) - se o hash do símbolo difere do gravado, compara o gravado com o hash
-   do arquivo inteiro; se bater, considera que não mudou (AD-001)
+   do arquivo inteiro; se bater e o símbolo existe, considera que não mudou (AD-001)
 6. out: o relatório do `verify` como hoje; com `--fix`, `refreshVerified` (exists) grava o hash do
    símbolo no lugar do antigo
 
@@ -146,10 +146,10 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
     `dubito add` avisa e grava a âncora sem hash, como já faz com arquivo inexistente)
 14. WHERE a âncora não tem `symbol` ou a extensão não é suportada `hashAnchor` SHALL seguir
     devolvendo o hash do arquivo inteiro, idêntico ao de hoje
-15. IF só o hash do arquivo inteiro bate com o gravado THEN o verify SHALL tratar a âncora como não mudada (`hashChanged = false`), e `verify --fix` SHALL
+15. IF o símbolo existe e só o hash do arquivo inteiro bate com o gravado THEN o verify SHALL tratar a âncora como não mudada (`hashChanged = false`), e `verify --fix` SHALL
     regravar a âncora com o hash do símbolo e atualizar `verified` (AD-001)
     - memória antiga, arquivo intocado → status mantido, sem `suspect`; memória antiga, outra
-      função do arquivo editada → hash do arquivo difere: segue para os checks como hoje
+      função do arquivo editada → hash do arquivo difere: segue para os checks como hoje; símbolo ausente (typo ou removido) → `hashChanged = true`, o hash antigo do arquivo não vale
 
 ## Out of scope
 
