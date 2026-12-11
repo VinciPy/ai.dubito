@@ -11,7 +11,8 @@ async function lookup(kind: string, check: Check, root: string): Promise<Lookup>
   const i = check.target.indexOf("#");
   const path = i < 0 ? "" : check.target.slice(0, i);
   const name = i < 0 ? "" : check.target.slice(i + 1);
-  if (!path || !name) return { result: { outcome: "unknown", reason: `${kind}: target inválido "${check.target}" (use arquivo#nome)` } };
+  const parts = name.split(".");
+  if (!path || !name || parts.length > 2 || parts.some((x) => !x)) return { result: { outcome: "unknown", reason: `${kind}: target inválido "${check.target}" (use arquivo#nome)` } };
   if (!langOf(path)) return { result: { outcome: "unknown", reason: `${kind}: linguagem não suportada (${path})` } };
   let src: string;
   try {

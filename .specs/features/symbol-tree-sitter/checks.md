@@ -88,6 +88,9 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao car
 **C23** - Em `const a = 1, charge = (x) => x + 1`, mudar `a` não muda o hash de `charge` e mudar o corpo de `charge` muda (AC 12)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hashAnchor com vários declaradores > mudar um declarador vizinho não muda o hash do símbolo
 
+**C24** - `a.ts#.A`, `a.ts#A.` e `a.ts#A.s.zzz` dão `unknown` com motivo `target inválido`, também quando `A.s` existe (AC 6)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > symbol-exists > target sem # ou nome vazio é inválido
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |

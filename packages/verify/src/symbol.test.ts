@@ -94,8 +94,8 @@ describe("symbol-exists", () => {
   });
 
   it("target sem # ou nome vazio é inválido", async () => {
-    const root = await repo({ "a.ts": "function f() {}\n" });
-    for (const t of ["a.ts", "a.ts#"]) {
+    const root = await repo({ "a.ts": "class A { static s() {} }\nfunction f() {}\n" });
+    for (const t of ["a.ts", "a.ts#", "a.ts#.A", "a.ts#A.", "a.ts#A.s.zzz"]) {
       const r = await exists(root, t);
       expect(r.outcome, t).toBe("unknown");
       expect(r.reason).toMatch(/target inválido/);

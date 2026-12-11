@@ -75,7 +75,9 @@ export async function findSymbol(src: string, path: string, name: string): Promi
     const tree = parser.parse(src);
     if (!tree) return [];
     try {
-      const [owner, member] = name.includes(".") ? name.split(".", 2) : [null, name];
+      const parts = name.split(".");
+      if (parts.length > 2 || parts.some((x) => !x)) return [];
+      const [owner, member] = parts.length === 2 ? parts : [null, name];
       const top = lang === "python" ? pyTop(tree.rootNode) : jsTop(tree.rootNode);
       if (!owner) return top.filter((d) => d.name === member).map((d) => d.decl);
       const out: Decl[] = [];
