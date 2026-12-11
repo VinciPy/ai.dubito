@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-27 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+28 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -80,8 +80,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > migração > --fi
 **C21** - As 4 gramáticas (`typescript`, `tsx`, `javascript`, `python`) carregam de `web-tree-sitter`, e 10 chamadas simultâneas a frio resolvem com o mesmo resultado (Landing door 1)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > carrega as 4 gramáticas e aguenta chamadas simultâneas a frio
 
-**C22** - Se a gramática falha ao carregar, os dois checks dão `unknown` com o erro no motivo e `hashAnchor` usa o arquivo inteiro, sem lançar (Landing door 1)
-Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown sem lançar
+**C22** - Se a gramática falha ao carregar, os dois checks dão `unknown` com o erro no motivo e `hashAnchor` com símbolo devolve `null` (nunca o hash do arquivo inteiro), sem lançar (Landing door 1, AC 13)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > parser > falha ao carregar gramática dá unknown e hash null sem lançar
 
 ### Achados do Verifier
 
@@ -101,6 +101,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add > âncora com
 
 **C27** - O hash do trecho de um símbolo tira comentários pelos nós `comment` do tree-sitter: Python `a // b` e `a // c` dão hashes diferentes, mudar um `# ...` no fim da linha não muda o hash, o campo privado `#n = 1` em linha própria conta no hash de TS, e o hash sem símbolo segue igual ao `hashText` do arquivo (AC 12, AC 14)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e comentários > só comentários da linguagem saem do trecho (nós comment, não regex)
+**C28** - Com gramática que não carrega, `dubito add --anchor arquivo#símbolo` grava a âncora sem hash (nunca o hash do arquivo inteiro), enquanto a âncora sem símbolo segue com o hash do arquivo (AC 13, AC 14)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > add com gramática indisponível > não grava hash de arquivo inteiro na âncora com símbolo
 
 ## Coverage
 
@@ -117,6 +119,7 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e 
 | leitores de `hashAnchor` (4) | `verifyMemory` C19 · `refreshVerified` C20 · `dubito add` C17 · `judgeSuspects` C18 (mesma função, nada de específico ao LLM) | - |
 | leitores do achado do Verifier (4) | multi-declarador C23 · nome inválido C24 · campo arrow C25 · aviso do add C26 | - |
 | comentários no trecho, AC 12 e 14 (4) | `//` de Python C27 · `#` no fim da linha C27 · campo privado `#n` C27 · arquivo inteiro inalterado C27 | - |
+| gramática indisponível, AC 13 e 14 (2) | com símbolo C22 C28 · sem símbolo C28 | - |
 | Landing doors (2) | door 1 C21 C22 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

@@ -7,6 +7,7 @@ import { Frontmatter, loadAll, type Memory } from "@dubito/core";
 import { add } from "../../cli/src/commands.js";
 import { refreshVerified, verifyMemory } from "./cascade.js";
 import { hashAnchor, hashText } from "./hash.js";
+import { setLanguageLoader } from "./symbols.js";
 
 async function repo(files: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "aimem-symh-"));
@@ -86,6 +87,27 @@ describe("add", () => {
       expect(warn.mock.calls.flat().join(" ")).toContain("a.ts#nada não existe; âncora sem hash");
     } finally {
       vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("add com gramática indisponível", () => {
+  it("não grava hash de arquivo inteiro na âncora com símbolo", async () => {
+    setLanguageLoader(async () => {
+      throw new Error("wasm quebrado");
+    });
+    const root = await repo({ "a.ts": TS("+", "*") });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await add(root, "env-fact", { scope: "team", text: "charge soma 1", anchor: ["a.ts#charge", "a.ts"], check: [], tag: [], evidence: [] });
+      const [m] = await loadAll(root);
+      const [sym, file] = m!.meta.anchors as Array<{ hash?: string }>;
+      expect(sym!.hash).toBeUndefined();
+      expect(file!.hash).toMatch(/^sha256:/);
+    } finally {
+      vi.restoreAllMocks();
+      setLanguageLoader(null);
     }
   });
 });

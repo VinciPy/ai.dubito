@@ -207,7 +207,7 @@ describe("parser", () => {
     }
   });
 
-  it("falha ao carregar gramática dá unknown sem lançar", async () => {
+  it("falha ao carregar gramática dá unknown e hash null sem lançar", async () => {
     const { hashAnchor, hashText } = await import("./hash.js");
     setLanguageLoader(async () => {
       throw new Error("wasm quebrado");
@@ -218,6 +218,7 @@ describe("parser", () => {
       expect(r.outcome).toBe("unknown");
       expect(r.reason).toContain("wasm quebrado");
     }
-    expect(await hashAnchor(root, "a.ts", "f")).toBe(hashText(src));
+    expect(await hashAnchor(root, "a.ts", "f")).toBeNull(); // nunca um hash de outra natureza
+    expect(await hashAnchor(root, "a.ts")).toBe(hashText(src)); // sem símbolo segue o arquivo inteiro
   });
 });

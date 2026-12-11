@@ -24,7 +24,7 @@ function hashSymbolText(src: string): string {
 
 /**
  * Hash da âncora. Com `symbol` em TS/JS/Python, cobre só as declarações do símbolo (null se ele
- * não existe); sem símbolo, em outra linguagem ou se a gramática não carrega, o arquivo inteiro.
+ * não existe ou a gramática não carrega); sem símbolo ou em outra linguagem, o arquivo inteiro.
  */
 export async function hashAnchor(root: string, path: string, symbol?: string): Promise<string | null> {
   let src: string;
@@ -38,7 +38,7 @@ export async function hashAnchor(root: string, path: string, symbol?: string): P
   try {
     decls = await findSymbol(src, path, symbol);
   } catch {
-    return hashText(src);
+    return null; // gramática não carrega: nunca grava um hash de outra natureza
   }
   return decls.length ? hashSymbolText(decls.map((d) => d.text).join("\n")) : null;
 }
