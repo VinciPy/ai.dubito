@@ -262,6 +262,32 @@ describe("carregador de gramáticas", () => {
   });
 });
 
+describe("declarações ambient, namespace e abstract", () => {
+  it("reconhece declare, export declare, namespace e abstract", async () => {
+    const root = await repo({
+      "a.d.ts": [
+        "declare function f(): void;",
+        "export declare function g(a: number): string;",
+        "declare class K {}",
+        "declare interface I {}",
+        "declare type T = string;",
+        "declare enum E { A }",
+        "declare const c: number;",
+        "namespace N { export function f(a: number): void {} export class C {} const k = 1; function h() {} }",
+        "declare module M { function z(): void }",
+        "abstract class A { abstract m(a: number): void }",
+      ].join("\n"),
+    });
+    for (const t of ["f", "g", "K", "I", "T", "E", "c", "N.f", "N.C", "N.k", "N.h", "M.z", "A.m"]) {
+      expect((await exists(root, `a.d.ts#${t}`)).outcome, t).toBe("pass");
+    }
+    expect((await exists(root, "a.d.ts#N.nada")).outcome).toBe("fail");
+    expect((await signature(root, "a.d.ts#g", "(a: number) => string")).outcome).toBe("pass");
+    expect((await signature(root, "a.d.ts#N.f", "(a: number) => void")).outcome).toBe("pass");
+    expect((await signature(root, "a.d.ts#A.m", "(a: number) => void")).outcome).toBe("pass");
+  });
+});
+
 describe("assinatura com genéricos, accessors, async e normalização", () => {
   it("normaliza espaço só entre tokens de palavra e descarta async", async () => {
     const root = await repo({

@@ -129,15 +129,34 @@ const FN_VALUES = ["arrow_function", "function_expression", "function", "generat
 const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFieldName("parameter"), n.childForFieldName("return_type"), "=>");
 
 function jsTop(root: Node): Top[] {
+  return jsDecls(named(root));
+}
+
+function jsDecls(nodes: Node[]): Top[] {
   const out: Top[] = [];
-  for (let n of named(root)) {
+  for (let n of nodes) {
     if (n.type === "export_statement") {
       const inner = n.childForFieldName("declaration") ?? n.childForFieldName("value");
       if (!inner) continue;
       n = inner;
     }
+    if (n.type === "expression_statement" && named(n)[0]?.type === "internal_module") n = named(n)[0]!;
+    if (n.type === "ambient_declaration") {
+      const inner = named(n).find((c) => c.type !== "comment");
+      if (!inner) continue;
+      n = inner;
+    }
     const name = n.childForFieldName("name")?.text;
     switch (n.type) {
+      case "internal_module":
+      case "module": {
+        const id = n.childForFieldName("name");
+        const body = n.childForFieldName("body");
+        if (id?.type !== "identifier" || !body) break;
+        const inner = jsDecls(named(body));
+        out.push({ name: id.text, decl: { text: txt(n), signature: null }, members: (m) => inner.filter((d) => d.name === m).map((d) => d.decl) });
+        break;
+      }
       case "function_declaration":
       case "generator_function_declaration":
       case "function_signature":
@@ -155,7 +174,7 @@ function jsTop(root: Node): Top[] {
           members: (m) =>
             (body ? named(body) : [])
               .flatMap((c): Decl[] => {
-                if (c.type === "method_definition" || c.type === "method_signature") {
+                if (c.type === "method_definition" || c.type === "method_signature" || c.type === "abstract_method_signature") {
                   return c.childForFieldName("name")?.text === m ? [{ text: txt(c), signature: jsSig(c) }] : [];
                 }
                 // campo com função: `m = () => ...` (TS: public_field_definition, JS: field_definition)
