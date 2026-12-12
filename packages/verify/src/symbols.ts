@@ -91,6 +91,13 @@ export class ParseTimeoutError extends Error {
   }
 }
 
+/** O símbolo não foi achado, mas o arquivo tem uma forma que o parser não resolve (nome de namespace composto ou string). */
+export class UnsupportedFormError extends Error {
+  constructor() {
+    super("forma não suportada: namespace composto ou módulo com nome em string");
+  }
+}
+
 /** Tempo máximo de um parse (2 s). */
 export const PARSE_TIMEOUT_MS = 2000;
 let parseTimeoutMs = PARSE_TIMEOUT_MS;
@@ -119,10 +126,15 @@ export async function findSymbol(src: string, path: string, name: string): Promi
       const parts = name.split(".");
       if (parts.length > 2 || parts.some((x) => !x)) return [];
       const [owner, member] = parts.length === 2 ? parts : [null, name];
-      const top = lang === "python" ? pyTop(tree.rootNode) : jsTop(tree.rootNode);
-      if (!owner) return top.filter((d) => d.name === member).map((d) => d.decl);
-      const out: Decl[] = [];
-      for (const d of top) if (d.name === owner && d.members) out.push(...d.members(member!));
+      const skipped = { v: false };
+      const top = lang === "python" ? pyTop(tree.rootNode) : jsTop(tree.rootNode, skipped);
+      let out: Decl[];
+      if (!owner) out = top.filter((d) => d.name === member).map((d) => d.decl);
+      else {
+        out = [];
+        for (const d of top) if (d.name === owner && d.members) out.push(...d.members(member!));
+      }
+      if (!out.length && skipped.v) throw new UnsupportedFormError();
       return out;
     } finally {
       tree.delete();
@@ -177,11 +189,12 @@ function jsFlat(nodes: Node[]): Node[] {
   return out;
 }
 
-function jsTop(root: Node): Top[] {
-  return jsDecls(jsFlat(named(root)));
+function jsTop(root: Node, skipped: { v: boolean }): Top[] {
+  return jsDecls(jsFlat(named(root)), skipped);
 }
 
-function jsDecls(nodes: Node[]): Top[] {
+/** `skipped.v` fica true quando um `namespace`/`module` de topo tem nome que não é identificador simples. */
+function jsDecls(nodes: Node[], skipped: { v: boolean } = { v: false }): Top[] {
   const out: Top[] = [];
   for (let n of nodes) {
     if (n.type === "export_statement") {
@@ -201,7 +214,11 @@ function jsDecls(nodes: Node[]): Top[] {
       case "module": {
         const id = n.childForFieldName("name");
         const body = n.childForFieldName("body");
-        if (id?.type !== "identifier" || !body) break;
+        if (id?.type !== "identifier") {
+          skipped.v = true;
+          break;
+        }
+        if (!body) break;
         const inner = jsDecls(jsFlat(named(body)));
         out.push({ name: id.text, decl: { text: txt(n), signature: null }, members: (m) => inner.filter((d) => d.name === m).map((d) => d.decl) });
         break;

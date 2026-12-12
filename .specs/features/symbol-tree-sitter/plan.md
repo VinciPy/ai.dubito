@@ -176,6 +176,7 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
 | --- | --- |
 | Linguagens além de TS/JS e Python | não-objetivo do design (`docs/design.md`, "Símbolos fora de TS/JS e Python") |
 | Símbolos aninhados além de `Classe.metodo` (funções internas, namespaces, `A.B.c`) | escopo escolhido pelo user: top-level + `Classe.metodo` |
+| `namespace A.B` (nome composto) e `declare module "x"` (nome string) | o parser só resolve namespace/module de nome simples; se o símbolo não é achado e o arquivo tem uma dessas formas no topo, `symbol-*` dá `unknown` (`forma não suportada: namespace composto ou módulo com nome em string`) e `hashAnchor` dá `null` com o mesmo motivo, em vez de `fail` |
 | Comparação semântica de tipos (aliases, ordem de union, `Array<T>` vs `T[]`) | user escolheu texto normalizado |
 | Incluir `symbol-signature` no prompt da destilação (`distill.ts:58`) | muda o comportamento do extrator com LLM; vira item próprio |
 | Prova de ausência de ReDoS no `grep` | o limite de 200 caracteres e a heurística de quantificador aninhado são mitigação: alternância sobreposta como `(a|a)*` passa; a troca para ripgrep (motor sem backtracking) fecha o assunto |

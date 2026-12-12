@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Language } from "web-tree-sitter";
 import type { Check } from "@dubito/core";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
+import { hashAnchorDetailed } from "./hash.js";
 import { findSymbol, setLanguageLoader } from "./symbols.js";
 
 async function repo(files: Record<string, string>): Promise<string> {
@@ -341,5 +342,29 @@ describe("assinatura com genéricos, accessors, async e normalização", () => {
     expect((await signature(root, "a.ts#af", "(a: number) => Promise<void>")).outcome).toBe("pass");
     expect((await signature(root, "a.ts#aa", "(a: number) => Promise<void>")).outcome).toBe("pass");
     expect((await signature(root, "a.py#pf", "(a: int) -> None")).outcome).toBe("pass");
+  });
+});
+
+describe("namespace composto e módulo com nome em string", () => {
+  it("dão unknown (não fail) quando o símbolo não é achado, e o hash é null com o motivo; símbolo achado não muda", async () => {
+    const root = await repo({
+      "n.ts": "namespace A.B { export function h() {} }\ndeclare module \"x\" { function z(): void }\nexport function top(a: number): void {}\n",
+      "p.ts": "namespace Simples { export function h() {} }\n",
+    });
+    const REASON = "forma não suportada: namespace composto ou módulo com nome em string";
+    for (const t of ["A", "A.B", "x.z", "A.h", "falta"]) {
+      const e = await exists(root, `n.ts#${t}`);
+      expect(e.outcome, t).toBe("unknown");
+      expect(e.reason).toContain(REASON);
+      expect((await signature(root, `n.ts#${t}`, "()")).outcome, t).toBe("unknown");
+      const d = await hashAnchorDetailed(root, "n.ts", t);
+      expect(d, t).toEqual({ hash: null, reason: REASON });
+    }
+    expect((await exists(root, "n.ts#top")).outcome).toBe("pass");
+    expect((await signature(root, "n.ts#top", "(a: number) => void")).outcome).toBe("pass");
+    expect((await hashAnchorDetailed(root, "n.ts", "top")).hash).toMatch(/^sha256:/);
+    expect((await exists(root, "p.ts#falta")).outcome).toBe("fail");
+    expect((await exists(root, "p.ts#Simples.h")).outcome).toBe("pass");
+    expect((await hashAnchorDetailed(root, "p.ts", "falta")).reason).toBeUndefined();
   });
 });

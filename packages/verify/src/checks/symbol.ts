@@ -1,6 +1,6 @@
 import type { Check } from "@dubito/core";
 import { OUTSIDE, clip, readSource } from "../confine.js";
-import { ParseTimeoutError, describeError, findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
+import { ParseTimeoutError, UnsupportedFormError, describeError, findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
 import type { CheckResult, Ctx, Verifier } from "../types.js";
 
 type Lookup = { decls: Decl[] } | { result: CheckResult };
@@ -21,6 +21,7 @@ async function lookup(kind: string, check: Check, root: string): Promise<Lookup>
   try {
     return { decls: await findSymbol(src, path, name) };
   } catch (e) {
+    if (e instanceof UnsupportedFormError) return { result: { outcome: "unknown", reason: `${kind}: ${e.message} (${path})` } };
     if (e instanceof ParseTimeoutError) return { result: { outcome: "unknown", reason: `${kind}: tempo de parse excedido (${path})` } };
     return { result: { outcome: "unknown", reason: `${kind}: falha ao ler ${path}: ${describeError(e)}` } };
   }

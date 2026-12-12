@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_FILE_BYTES, OUTSIDE, globInside, readSource } from "./confine.js";
-import { ParseTimeoutError, describeError, findSymbol, langOf } from "./symbols.js";
+import { ParseTimeoutError, UnsupportedFormError, describeError, findSymbol, langOf } from "./symbols.js";
 
 /** Remove comentários e espaços para que formatação, squash e rebase não mudem o hash. */
 export function normalize(src: string): string {
@@ -48,7 +48,7 @@ export async function hashAnchorDetailed(root: string, path: string, symbol?: st
     decls = await findSymbol(src, path, symbol);
   } catch (e) {
     // gramática não carrega ou parse lento: nunca grava um hash de outra natureza
-    return { hash: null, reason: e instanceof ParseTimeoutError ? e.message : describeError(e) };
+    return { hash: null, reason: e instanceof ParseTimeoutError || e instanceof UnsupportedFormError ? e.message : describeError(e) };
   }
   return decls.length ? { hash: hashSymbolText(decls.map((d) => d.text).join("\n")) } : { hash: null };
 }

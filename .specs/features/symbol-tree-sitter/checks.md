@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-53 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+54 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -110,7 +110,7 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > carregador de gramát
 **C31** - A falha tardia de um carregador substituído por `setLanguageLoader` não apaga a entrada do cache do carregador novo (Landing door 1)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > carregador de gramáticas > falha tardia de um carregador antigo não apaga o cache do carregador novo
 
-**C32** - Em TS, `declare function`, `export declare function`, `declare class/interface/type/enum/const`, `namespace N`/`declare module M` com membros `N.f` (função, classe ou const, com ou sem `export`) e método `abstract m()` (`A.m`, com assinatura) são reconhecidos: `symbol-exists` dá `pass` e `symbol-signature` compara (AC 1, AC 2, AC 8)
+**C32** - Em TS, `declare function`, `export declare function`, `declare class/interface/type/enum/const`, `namespace N`/`declare module M` (só com nome identificador simples; nome composto como `namespace A.B` ou string como `declare module "x"` fica fora e dá `unknown`, C54) com membros `N.f` (função, classe ou const, com ou sem `export`) e método `abstract m()` (`A.m`, com assinatura) são reconhecidos: `symbol-exists` dá `pass` e `symbol-signature` compara (AC 1, AC 2, AC 8)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > declarações ambient, namespace e abstract > reconhece declare, export declare, namespace e abstract
 **C33** - A assinatura inclui os parâmetros de tipo como escritos antes dos params (`<T extends X>(a: T) => T`) em função, método, arrow (inclusive `.tsx` `<T,>`) e function expression; sem eles dá `fail`; Python `def p[T]` idem (AC 8)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > inclui os parâmetros de tipo como escritos
@@ -166,6 +166,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por 
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > AC 14: hash sem símbolo não tem limite de tamanho > arquivo acima de 2 MiB sem símbolo ou em extensão não suportada dá o hash do arquivo inteiro; com símbolo dá null com motivo
 **C53** - Symlink de arquivo cujo destino real fica dentro da raiz é aceito por `path-exists`, `grep` (`present` e `absent` corretos) e `hashSource`; com destino fora da raiz é descartado; symlink quebrado não lança exceção (confinamento, achado do segundo Verifier)
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > symlink de arquivo para dentro da raiz > é aceito por path-exists, grep e hashSource; para fora é descartado; quebrado não lança
+**C54** - Com `namespace A.B { }` ou `declare module "x" { }` no topo e o símbolo não achado, `symbol-exists` e `symbol-signature` dão `unknown` com `forma não suportada: namespace composto ou módulo com nome em string` e `hashAnchorDetailed` dá `{hash: null, reason}`; símbolo achado normalmente não muda e arquivo sem essas formas segue dando `fail` (AC 1, AC 11, AC 13)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > namespace composto e módulo com nome em string > dão unknown (não fail) quando o símbolo não é achado, e o hash é null com o motivo; símbolo achado não muda
 
 ## Coverage
 
@@ -196,6 +198,7 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > symlink de arquivo p
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 | AC 14 acima de 2 MiB (3) | sem símbolo C52 · extensão não suportada C52 · com símbolo C52 | - |
 | symlinks de arquivo (3) | interno C53 · para fora C53 · quebrado C53 | - |
+| forma não suportada (4) | namespace composto C54 · módulo string C54 · símbolo achado inalterado C54 · arquivo sem a forma segue fail C54 | - |
 
 ## Swept
 
