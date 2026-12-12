@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { Check } from "@dubito/core";
+import { OUTSIDE, resolveInside } from "../confine.js";
 import { findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
 import type { CheckResult, Ctx, Verifier } from "../types.js";
 
@@ -14,9 +14,11 @@ async function lookup(kind: string, check: Check, root: string): Promise<Lookup>
   const parts = name.split(".");
   if (!path || !name || parts.length > 2 || parts.some((x) => !x)) return { result: { outcome: "unknown", reason: `${kind}: target inválido "${check.target}" (use arquivo#nome)` } };
   if (!langOf(path)) return { result: { outcome: "unknown", reason: `${kind}: linguagem não suportada (${path})` } };
+  const abs = await resolveInside(root, path);
+  if (!abs) return { result: { outcome: "unknown", reason: `${kind}: ${OUTSIDE} (${path})` } };
   let src: string;
   try {
-    src = await readFile(join(root, path), "utf8");
+    src = await readFile(abs, "utf8");
   } catch {
     return { decls: [] };
   }

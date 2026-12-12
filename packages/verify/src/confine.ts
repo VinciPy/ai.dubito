@@ -1,0 +1,80 @@
+import { readFile, realpath, stat } from "node:fs/promises";
+import { isAbsolute, resolve, sep } from "node:path";
+import fg from "fast-glob";
+
+/** Motivo padrão quando um `path`/`target` do frontmatter aponta para fora da raiz do repositório. */
+export const OUTSIDE = "caminho fora do repositório";
+/** Tamanho máximo de arquivo que os verificadores leem para parse ou regex (2 MiB). */
+export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+const within = (root: string, p: string) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
+
+/** Realpath do arquivo, ou do ancestral existente mais próximo mais o resto (arquivo ainda ausente). */
+async function realOrAncestor(p: string): Promise<string | null> {
+  let cur = p;
+  let rest = "";
+  for (;;) {
+    try {
+      return rest ? resolve(await realpath(cur), rest) : await realpath(cur);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT" && (e as NodeJS.ErrnoException).code !== "ENOTDIR") return null;
+      const parent = resolve(cur, "..");
+      if (parent === cur) return null;
+      rest = rest ? `${cur.slice(parent.length + 1)}${sep}${rest}` : cur.slice(parent.length + 1);
+      cur = parent;
+    }
+  }
+}
+
+/**
+ * Resolve `rel` dentro de `root`: rejeita caminho absoluto, `..` que escapa e symlink cujo destino
+ * sai da raiz (confere com `realpath` do arquivo e da raiz). Devolve o caminho absoluto, ou null se fora.
+ */
+export async function resolveInside(root: string, rel: string): Promise<string | null> {
+  if (!rel || rel.includes("\0") || isAbsolute(rel) || /^[A-Za-z]:/.test(rel)) return null;
+  const base = resolve(root);
+  const full = resolve(base, rel);
+  if (!within(base, full)) return null;
+  let realRoot: string;
+  try {
+    realRoot = await realpath(base);
+  } catch {
+    return null;
+  }
+  const real = await realOrAncestor(full);
+  return real && within(realRoot, real) ? full : null;
+}
+
+/** Padrão de glob que não pode sair da raiz: sem segmento `..`, sem caminho absoluto. */
+export function globIsConfined(pattern: string): boolean {
+  if (!pattern || pattern.includes("\0") || isAbsolute(pattern) || /^[A-Za-z]:/.test(pattern) || pattern.startsWith("~")) return false;
+  return !pattern.split(/[\\/]/).some((seg) => seg === "..");
+}
+
+/**
+ * Glob confinado à raiz: null se o padrão escapa; senão os arquivos (ordenados) sem seguir symlinks,
+ * descartando os que o realpath leva para fora da raiz.
+ */
+export async function globInside(root: string, pattern: string, opts: { onlyFiles?: boolean } = {}): Promise<string[] | null> {
+  if (!globIsConfined(pattern)) return null;
+  const hits = await fg(pattern, { cwd: root, dot: true, followSymbolicLinks: false, ...opts });
+  const ok: string[] = [];
+  for (const h of hits) if (await resolveInside(root, h)) ok.push(h);
+  return ok.sort();
+}
+
+export type Source = { status: "ok"; src: string } | { status: "outside" | "missing" | "too-large" };
+
+/** Lê um arquivo de texto confinado à raiz e limitado a `MAX_FILE_BYTES`. */
+export async function readSource(root: string, rel: string): Promise<Source> {
+  const abs = await resolveInside(root, rel);
+  if (!abs) return { status: "outside" };
+  try {
+    const st = await stat(abs);
+    if (!st.isFile()) return { status: "missing" };
+    if (st.size > MAX_FILE_BYTES) return { status: "too-large" };
+    return { status: "ok", src: await readFile(abs, "utf8") };
+  } catch {
+    return { status: "missing" };
+  }
+}

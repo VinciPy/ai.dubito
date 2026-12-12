@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import fg from "fast-glob";
+import { OUTSIDE, globInside } from "../confine.js";
 import type { Verifier } from "../types.js";
 
 /** target = "src/billing/**::: number"; expect = "present" | "absent" (padrão present). Troca por ripgrep depois. */
@@ -8,7 +8,8 @@ export const grep: Verifier = async (check, { root }) => {
   const [glob, pattern] = check.target.split("::");
   if (!glob || pattern === undefined) return { outcome: "unknown", reason: "target inválido" };
   const re = new RegExp(pattern);
-  const files = await fg(glob, { cwd: root, dot: true });
+  const files = await globInside(root, glob, { onlyFiles: true });
+  if (!files) return { outcome: "unknown", reason: `grep: ${OUTSIDE} (${glob})` };
   let found: string | undefined;
   for (const f of files) {
     if (re.test(await readFile(join(root, f), "utf8"))) {

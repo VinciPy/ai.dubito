@@ -1,0 +1,104 @@
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { Check } from "@dubito/core";
+import { data } from "./checks/data.js";
+import { grep } from "./checks/grep.js";
+import { jsonPath } from "./checks/jsonPath.js";
+import { pathExists } from "./checks/pathExists.js";
+import { symbolExists, symbolSignature } from "./checks/symbol.js";
+import { globInside, resolveInside } from "./confine.js";
+import { hashAnchor, hashSource } from "./hash.js";
+
+/** Raiz do repo com um arquivo fora dela, um symlink de arquivo e um de diretório apontando para fora. */
+async function fixture() {
+  const base = await mkdtemp(join(tmpdir(), "aimem-conf-"));
+  const root = join(base, "repo");
+  const out = join(base, "outside");
+  await mkdir(root);
+  await mkdir(out);
+  await writeFile(join(out, "secret.ts"), "export function leak() {}\n");
+  await writeFile(join(out, "secret.json"), '{"k": "SEGREDO"}');
+  await writeFile(join(out, "secret.csv"), "x\n1\n");
+  await writeFile(join(root, "in.ts"), "export function ok() {}\n");
+  await writeFile(join(root, "in.json"), '{"k": 1}');
+  await symlink(join(out, "secret.ts"), join(root, "link.ts"));
+  await symlink(out, join(root, "linkdir"));
+  return { root, out };
+}
+const chk = (kind: string, target: string, extra: Record<string, unknown> = {}) => ({ kind, target, ...extra }) as Check;
+const REASON = "caminho fora do repositório";
+
+describe("resolveInside", () => {
+  it("aceita dentro da raiz e recusa absoluto, .. e symlink que sai", async () => {
+    const { root, out } = await fixture();
+    expect(await resolveInside(root, "in.ts")).toBe(join(root, "in.ts"));
+    expect(await resolveInside(root, "novo/ainda-nao-existe.ts")).toBe(join(root, "novo/ainda-nao-existe.ts"));
+    expect(await resolveInside(root, join(out, "secret.ts"))).toBeNull();
+    expect(await resolveInside(root, "../outside/secret.ts")).toBeNull();
+    expect(await resolveInside(root, "a/../../outside/secret.ts")).toBeNull();
+    expect(await resolveInside(root, "link.ts")).toBeNull();
+    expect(await resolveInside(root, "linkdir/secret.ts")).toBeNull();
+    expect(await resolveInside(root, "linkdir/ausente.ts")).toBeNull();
+    expect(await globInside(root, "../outside/*")).toBeNull();
+    expect(await globInside(root, "/etc/*")).toBeNull();
+  });
+});
+
+describe("caminhos do frontmatter ficam dentro da raiz", () => {
+  it("symbol-exists, symbol-signature e hashAnchor recusam caminho fora", async () => {
+    const { root, out } = await fixture();
+    for (const p of ["../outside/secret.ts", join(out, "secret.ts"), "link.ts", "linkdir/secret.ts"]) {
+      const e = await symbolExists(chk("symbol-exists", `${p}#leak`), { root });
+      expect(e, p).toMatchObject({ outcome: "unknown" });
+      expect(e.reason).toContain(REASON);
+      const s = await symbolSignature(chk("symbol-signature", `${p}#leak`, { expect: "()" }), { root });
+      expect(s, p).toMatchObject({ outcome: "unknown" });
+      expect(await hashAnchor(root, p, "leak"), p).toBeNull();
+      expect(await hashAnchor(root, p), p).toBeNull();
+    }
+    expect(await hashAnchor(root, "in.ts", "ok")).toMatch(/^sha256:/);
+  });
+
+  it("grep, json-path e path-exists dão unknown fora da raiz", async () => {
+    const { root } = await fixture();
+    for (const r of [
+      await grep(chk("grep", "../outside/*.ts::leak"), { root }),
+      await jsonPath(chk("json-path", "../outside/secret.json#k"), { root }),
+      await jsonPath(chk("json-path", "linkdir/secret.json#k"), { root }),
+      await pathExists(chk("path-exists", "../outside/*"), { root }),
+      await pathExists(chk("path-exists", "/etc/*"), { root }),
+    ]) {
+      expect(r.outcome).toBe("unknown");
+      expect(r.reason).toContain(REASON);
+    }
+    expect((await grep(chk("grep", "*.ts::ok"), { root })).outcome).toBe("pass");
+    expect((await jsonPath(chk("json-path", "in.json#k", { expect: 1 }), { root })).outcome).toBe("pass");
+    expect((await pathExists(chk("path-exists", "in.ts"), { root })).outcome).toBe("pass");
+  });
+
+  it("grep e path-exists não seguem symlink para fora", async () => {
+    const { root } = await fixture();
+    // o symlink de arquivo e o de diretório não aparecem, então nada de fora é lido
+    expect((await grep(chk("grep", "**/*.ts::leak"), { root })).outcome).toBe("fail");
+    expect((await pathExists(chk("path-exists", "linkdir/*"), { root })).outcome).toBe("fail");
+    expect((await pathExists(chk("path-exists", "link.ts"), { root })).outcome).toBe("fail");
+    expect((await grep(chk("grep", "linkdir/*.ts::leak"), { root })).outcome).toBe("fail");
+    const q = "select count(*) as v, count(*) as n from source";
+    expect((await data(chk("data", "linkdir/secret.csv", { query: q, expect: { gt: 0 } }), { root })).outcome).toBe("unknown");
+    expect(await hashSource(root, "linkdir/secret.csv")).toBeNull();
+    expect(await hashSource(root, "link.ts")).toBeNull();
+  });
+
+  it("data e hashSource recusam glob fora da raiz", async () => {
+    const { root } = await fixture();
+    const q = "select count(*) as v, count(*) as n from source";
+    for (const t of ["../outside/secret.csv", "/etc/passwd"]) {
+      const r = await data(chk("data", t, { query: q, expect: { gt: 0 } }), { root });
+      expect(r.outcome, t).toBe("unknown");
+      expect(r.reason).toContain(REASON);
+      expect(await hashSource(root, t), t).toBeNull();
+    }
+  });
+});

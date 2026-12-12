@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
-import fg from "fast-glob";
+import { OUTSIDE, globInside } from "../confine.js";
 import { DataExpect, type Check, type Hysteresis } from "@dubito/core";
 import type { CheckResult, Verifier } from "../types.js";
 import { JUNIT_COLUMNS, parseJUnit } from "./junit.js";
@@ -17,8 +17,8 @@ const READERS: Record<string, string> = {
 };
 
 /** Arquivos de `source` de um check data, relativos à raiz e ordenados. */
-export async function sourceFiles(target: string, root: string): Promise<string[]> {
-  return (await fg(target, { cwd: root, dot: true })).sort();
+export async function sourceFiles(target: string, root: string): Promise<string[] | null> {
+  return globInside(root, target);
 }
 
 /** JUnit XML → JSONL temporário com colunas fixas, lido por read_json. */
@@ -105,6 +105,7 @@ let duck: Promise<DuckModule> | undefined;
 export const data: Verifier = async (check, { root }) => {
   if (!check.query) return { outcome: "unknown", reason: "data: query ausente" };
   const files = await sourceFiles(check.target, root);
+  if (!files) return { outcome: "unknown", reason: `data: ${OUTSIDE} (${check.target})` };
   if (files.length === 0) return { outcome: "unknown", reason: `data: ${check.target} não encontrado` };
   const exts = new Set(files.map((f) => extname(f).toLowerCase()));
   const reader = exts.size === 1 ? READERS[[...exts][0]!] : undefined;

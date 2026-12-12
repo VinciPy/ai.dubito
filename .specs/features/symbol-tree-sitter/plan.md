@@ -37,6 +37,11 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
 6. out: o relatório do `verify` como hoje; com `--fix`, `refreshVerified` (exists) grava o hash do
    símbolo no lugar do antigo
 
+Todo `path`/`target` vindo do frontmatter passa por `confine.ts` (`resolveInside`, `globInside`):
+caminho absoluto, `..` que escapa e symlink que sai da raiz (conferido por `realpath`) dão
+`unknown` (`caminho fora do repositório`) nos checks e `null` em `hashAnchor`/`hashSource`; os globs
+não seguem symlinks.
+
 ```mermaid
 flowchart LR
     A["1. cascade.ts (exists)"] -->|check symbol-*| C["3. checks/symbol.ts (exists)"]
@@ -53,6 +58,7 @@ flowchart LR
 | --- | --- |
 | domain | `anchor.hash` com `symbol` deixa de ser o hash do arquivo e passa a ser o do trecho; quem lê: `verifyMemory`, `refreshVerified`, `judgeSuspects` (`llm.ts:98`) e `dubito add` (`commands.ts:168`), todos via `hashAnchor` |
 | stored data | migração na leitura: um hash gravado que bate com o arquivo inteiro conta como não mudado, e o `--fix`/LLM regrava com o hash do símbolo; nenhum backfill |
+| security | `path`/`target` do frontmatter deixam de ir direto a `join(root, path)`: `confine.ts` recusa o que sai da raiz em symbol, grep, json-path, path-exists, data e `hashAnchor`/`hashSource` |
 | readers | `dubito add --anchor arquivo#símbolo` passa a gravar o hash do símbolo; o hook Rust não calcula hash e não muda |
 
 ```mermaid

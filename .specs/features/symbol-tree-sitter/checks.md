@@ -1,10 +1,10 @@
 # symbol-* com tree-sitter checks
 
 Build: `pnpm typecheck`
-Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
+Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-37 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+41 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -123,6 +123,18 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genér
 **C37** - `async` segue fora da assinatura: `async function`, `async` arrow e `async def` comparam sem a palavra `async` (AC 8)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > normaliza espaço só entre tokens de palavra e descarta async
 
+### Achados da revisão de segurança
+
+**C38** - `resolveInside(root, rel)` devolve o caminho absoluto para caminho dentro da raiz (também arquivo ainda ausente) e `null` para caminho absoluto, `..` que escapa, e symlink de arquivo ou de diretório que sai da raiz; `globInside` devolve `null` para padrão com segmento `..` ou absoluto (confinamento)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > resolveInside > aceita dentro da raiz e recusa absoluto, .. e symlink que sai
+**C39** - `symbol-exists` e `symbol-signature` com `target` fora da raiz dão `unknown` com motivo `caminho fora do repositório`, e `hashAnchor` (com e sem símbolo) devolve `null`, sem ler o arquivo de fora (confinamento)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmatter ficam dentro da raiz > symbol-exists, symbol-signature e hashAnchor recusam caminho fora
+**C40** - `grep`, `json-path` e `path-exists` com caminho ou glob fora da raiz dão `unknown` com motivo `caminho fora do repositório`; dentro da raiz seguem decidindo; o glob não segue symlink (arquivo ou diretório) para fora (confinamento)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmatter ficam dentro da raiz > grep, json-path e path-exists dão unknown fora da raiz
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmatter ficam dentro da raiz > grep e path-exists não seguem symlink para fora
+**C41** - `data` com glob fora da raiz dá `unknown` com motivo `caminho fora do repositório`, e `hashSource` devolve `null` para glob fora da raiz ou que só alcança symlink para fora (confinamento)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmatter ficam dentro da raiz > data e hashSource recusam glob fora da raiz
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -142,6 +154,7 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genér
 | achados B do code review (6) | ambient/namespace/abstract C32 · genéricos C33 · accessors C34 · escopo condicional C35 · espaço entre palavras C36 · `async` C37 | - |
 | fallback de migração, AC 15 (2) | símbolo existe C19 · símbolo ausente C29 | - |
 | carregamento da gramática, door 1 (2) | `Parser.init` rejeitado C30 · cache novo preservado C31 | - |
+| confinamento de caminho (8) | helper C38 · symbol-exists C39 · symbol-signature C39 · hashAnchor C39 · grep C40 · json-path C40 · path-exists C40 · data/hashSource C41 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 
@@ -150,7 +163,7 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genér
 - validation: C6, C7
 - failure modes: C8, C22
 - idempotency: C20
-- authorization: n/a - leitura local de arquivos do repo, sem chamador externo
+- authorization: C38-C41 (caminhos do frontmatter confinados à raiz do repo)
 - concurrency: C21
 - data lifecycle: C19, C20 (migração na leitura, sem backfill)
 - dependency failure: C22

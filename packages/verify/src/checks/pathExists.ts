@@ -1,8 +1,9 @@
-import fg from "fast-glob";
+import { OUTSIDE, globInside } from "../confine.js";
 import type { Verifier } from "../types.js";
 
 export const pathExists: Verifier = async (check, { root }) => {
-  const hits = await fg(check.target, { cwd: root, dot: true, onlyFiles: false });
+  const hits = await globInside(root, check.target, { onlyFiles: false });
+  if (!hits) return { outcome: "unknown", reason: `path-exists: ${OUTSIDE} (${check.target})` };
   const want = check.expect ?? true;
   return hits.length > 0 === want
     ? { outcome: "pass" }
