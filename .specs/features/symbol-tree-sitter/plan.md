@@ -89,8 +89,13 @@ schema e no design; a CLI não muda.
 | 1. dependência de parse | `web-tree-sitter@0.25.x` + `tree-sitter-typescript@0.23.2`, `tree-sitter-javascript`, `tree-sitter-python` em `packages/verify/package.json`, carregando `tree-sitter-{typescript,tsx,javascript,python}.wasm` via `require.resolve`; os build scripts nativos desses pacotes ficam fora de `onlyBuiltDependencies` (AD-002) | binding nativo `tree-sitter`: exige toolchain e prebuilds, quebra no Windows e em Node novo |
 | 2. semântica do hash de âncora com símbolo | `hash = sha256(texto de todas as declarações do símbolo, em ordem de fonte, sem os nós comment do tree-sitter e sem espaço em branco)`; o trecho é o nó da declaração, com decorators em Python e sem `export` em TS/JS; sem símbolo ou em extensão não suportada, segue o hash do arquivo; com símbolo e gramática que não carrega, `null` (AD-001) | hash por arquivo para sempre: mantém o ruído de `suspect`; migração sem compatibilidade: gera `suspect` falso uma vez em toda memória antiga |
 
+| 1b. versões fixadas (revisão de segurança) | as quatro dependências de parse em versão exata em `packages/verify/package.json` (`web-tree-sitter` 0.25.10, `tree-sitter-typescript` 0.23.2, `tree-sitter-javascript` 0.25.0, `tree-sitter-python` 0.25.0); `pnpm-lock.yaml` atualizado | `^`/`~`: um patch publicado depois entraria sem revisão num pacote que carrega WASM |
 | 1a. como os build scripts ficam desligados (achado no build) | raiz `package.json`: `"pnpm": { "neverBuiltDependencies": ["tree-sitter-typescript", "tree-sitter-javascript", "tree-sitter-python"] }`; `web-tree-sitter@~0.25.10` | `onlyBuiltDependencies`: o repo não tem essa lista, e criá-la bloquearia os scripts de todas as outras dependências |
 
+- Observação sobre 1a: o pnpm 10+ bloqueia scripts de build por padrão, então o `neverBuiltDependencies`
+  deixa de ser o mecanismo que mantém os scripts nativos desligados; revisar na migração para o pnpm 10.
+- `pnpm-lock.yaml` tem duas cópias de `tree-sitter-javascript`: `0.25.0` (direta) e `0.23.1`
+  (transitiva de `tree-sitter-typescript@0.23.2`). Só registrado; nenhuma das duas roda scripts.
 - Nothing else in this change is hard to reverse
 
 ## Criteria

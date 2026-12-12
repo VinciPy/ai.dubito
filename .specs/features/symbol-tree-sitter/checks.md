@@ -1,10 +1,10 @@
 # symbol-* com tree-sitter checks
 
 Build: `pnpm typecheck`
-Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts --reporter=verbose`
+Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-48 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+49 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -152,6 +152,9 @@ Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam c
 **C48** - O valor lido que `json-path` ecoa no motivo é truncado a 200 caracteres, terminando em `…` (vazamento em motivos)
 Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam conteúdo nem caminhos > json-path trunca o valor lido a 200 caracteres
 
+**C49** - `web-tree-sitter`, `tree-sitter-typescript`, `tree-sitter-javascript` e `tree-sitter-python` estão em versão exata (sem `^` nem `~`) em `packages/verify/package.json`, e `pnpm install --frozen-lockfile` passa (cadeia de suprimentos)
+Proof: run unit | ✓ packages/verify/src/deps.test.ts > dependências de parse > web-tree-sitter e as gramáticas estão fixadas em versão exata
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -175,6 +178,7 @@ Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam c
 | limites do parse (2) | tamanho C42 · tempo C43 | - |
 | mitigação de ReDoS no grep (2) | padrão e aninhamento C44 · arquivo grande C45 | - |
 | trechos ecoados em motivos (3) | assinatura C46 · erro de gramática C47 · valor do json-path C48 | - |
+| dependências fixadas (4) | `web-tree-sitter` C49 · `tree-sitter-typescript` C49 · `tree-sitter-javascript` C49 · `tree-sitter-python` C49 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

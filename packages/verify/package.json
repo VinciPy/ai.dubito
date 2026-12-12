@@ -18,10 +18,10 @@
     "@dubito/core": "workspace:*",
     "@duckdb/node-api": "2.0.1-r.1",
     "fast-glob": "^3.3.2",
-    "tree-sitter-javascript": "^0.25.0",
-    "tree-sitter-python": "^0.25.0",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-python": "0.25.0",
     "tree-sitter-typescript": "0.23.2",
-    "web-tree-sitter": "~0.25.10",
+    "web-tree-sitter": "0.25.10",
     "zod": "^3.24.1"
   },
   "files": [
