@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-36 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+37 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -116,6 +116,8 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > declarações ambient
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > inclui os parâmetros de tipo como escritos
 **C34** - Getter e setter (`get m()`, `set m(v)`, `static get`) dão `pass` em `symbol-exists` e `unknown` (não chamável) em `symbol-signature`; Python `@property` segue como método (AC 8, AC 11)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > getter e setter não são chamáveis mas existem
+**C35** - `def`/`class` dentro de `if`/`else`/`try`/`except`/`finally`/`with` de topo em Python, e função/const em `if`/`try` de topo em TS, são encontradas; dentro de função continuam não encontradas e o símbolo ausente segue `fail` (AC 1)
+Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > encontra def/class em if, try e with de topo
 **C36** - A comparação de assinatura mantém um espaço entre dois tokens de palavra: `readonly string[]` difere de `readonlystring[]` e `keyof T` de `keyofT`, enquanto espaços em volta de pontuação e vírgula final antes de `)` ou `>` seguem ignorados (AC 8)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genéricos, accessors, async e normalização > normaliza espaço só entre tokens de palavra e descarta async
 **C37** - `async` segue fora da assinatura: `async function`, `async` arrow e `async def` comparam sem a palavra `async` (AC 8)
@@ -137,7 +139,7 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > assinatura com genér
 | leitores do achado do Verifier (4) | multi-declarador C23 · nome inválido C24 · campo arrow C25 · aviso do add C26 | - |
 | comentários no trecho, AC 12 e 14 (4) | `//` de Python C27 · `#` no fim da linha C27 · campo privado `#n` C27 · arquivo inteiro inalterado C27 | - |
 | gramática indisponível, AC 13 e 14 (2) | com símbolo C22 C28 · sem símbolo C28 | - |
-| achados B do code review (5) | espaço entre palavras C36 · `async` C37 · ambient/namespace/abstract C32 · genéricos C33 · accessors C34 | - |
+| achados B do code review (6) | ambient/namespace/abstract C32 · genéricos C33 · accessors C34 · escopo condicional C35 · espaço entre palavras C36 · `async` C37 | - |
 | fallback de migração, AC 15 (2) | símbolo existe C19 · símbolo ausente C29 | - |
 | carregamento da gramática, door 1 (2) | `Parser.init` rejeitado C30 · cache novo preservado C31 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |

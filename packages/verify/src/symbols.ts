@@ -132,8 +132,19 @@ const jsSig = (n: Node) => sig(n.childForFieldName("parameters") ?? n.childForFi
 const isAccessor = (c: Node) => c.children.some((k) => k && !k.isNamed && (k.type === "get" || k.type === "set"));
 const methodSig = (c: Node) => (isAccessor(c) ? null : jsSig(c));
 
+/** Statements de nível de módulo, entrando em `if`/`try` (sem entrar em funções ou classes). */
+function jsFlat(nodes: Node[]): Node[] {
+  const out: Node[] = [];
+  for (const n of nodes) {
+    if (["if_statement", "try_statement", "statement_block", "else_clause", "catch_clause", "finally_clause"].includes(n.type)) {
+      out.push(...jsFlat(named(n).filter((c) => !["parenthesized_expression", "identifier"].includes(c.type))));
+    } else out.push(n);
+  }
+  return out;
+}
+
 function jsTop(root: Node): Top[] {
-  return jsDecls(named(root));
+  return jsDecls(jsFlat(named(root)));
 }
 
 function jsDecls(nodes: Node[]): Top[] {
@@ -157,7 +168,7 @@ function jsDecls(nodes: Node[]): Top[] {
         const id = n.childForFieldName("name");
         const body = n.childForFieldName("body");
         if (id?.type !== "identifier" || !body) break;
-        const inner = jsDecls(named(body));
+        const inner = jsDecls(jsFlat(named(body)));
         out.push({ name: id.text, decl: { text: txt(n), signature: null }, members: (m) => inner.filter((d) => d.name === m).map((d) => d.decl) });
         break;
       }
@@ -223,9 +234,15 @@ function pyDef(n: Node): { def: Node; whole: Node } | null {
 
 const pySig = (def: Node) => sig(def.childForFieldName("parameters"), def.childForFieldName("return_type"), "->", def.childForFieldName("type_parameters"));
 
+const PY_BLOCKS = ["if_statement", "try_statement", "with_statement", "block", "else_clause", "elif_clause", "except_clause", "except_group_clause", "finally_clause"];
+/** Statements de nível de módulo, entrando em `if`/`try`/`with` (sem entrar em funções ou classes). */
+function pyFlat(nodes: Node[]): Node[] {
+  return nodes.flatMap((n) => (PY_BLOCKS.includes(n.type) ? pyFlat(named(n)) : [n]));
+}
+
 function pyTop(root: Node): Top[] {
   const out: Top[] = [];
-  for (const n of named(root)) {
+  for (const n of pyFlat(named(root))) {
     const d = pyDef(n);
     const name = d?.def.childForFieldName("name")?.text;
     if (!d || !name) continue;

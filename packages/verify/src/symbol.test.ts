@@ -318,6 +318,19 @@ describe("assinatura com genéricos, accessors, async e normalização", () => {
     expect((await signature(root, "b.py#B.p", "(self) -> int")).outcome).toBe("pass");
   });
 
+  it("encontra def/class em if, try e with de topo", async () => {
+    const root = await repo({
+      "a.py": "if TYPE_CHECKING:\n    def f(): pass\nelse:\n    def g(): pass\ntry:\n    class K: pass\nexcept ImportError:\n    def h(): pass\nfinally:\n    def i(): pass\nwith x:\n    def w(): pass\ndef outer():\n    if y:\n        def inner(): pass\n",
+      "a.ts": "if (x) { function f() {} } else { function g() {} }\ntry { const k = 1 } catch (e) { function h() {} }\nfunction outer() { if (y) { function inner() {} } }\n",
+    });
+    for (const t of ["a.py#f", "a.py#g", "a.py#K", "a.py#h", "a.py#i", "a.py#w", "a.ts#f", "a.ts#g", "a.ts#k", "a.ts#h"]) {
+      expect((await exists(root, t)).outcome, t).toBe("pass");
+    }
+    expect((await exists(root, "a.py#inner")).outcome).toBe("fail");
+    expect((await exists(root, "a.ts#inner")).outcome).toBe("fail");
+    expect((await exists(root, "a.py#nada")).outcome).toBe("fail");
+  });
+
   it("normaliza espaço só entre tokens de palavra e descarta async", async () => {
     const root = await repo({
       "a.ts": "function f(a: readonly string[], b: keyof T): void {}\nasync function af(a: number): Promise<void> {}\nconst aa = async (a: number): Promise<void> => {};\n",
