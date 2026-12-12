@@ -1,6 +1,7 @@
 # symbol-* com tree-sitter
 
 **Approved**: 2026-12-11 - user: "sim"
+**Approved (plan changes during the fixes)**: 2026-12-11 - user: "aprovo as mudanças" (AD-003)
 
 ## Problem
 
