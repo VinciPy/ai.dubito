@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-41 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+43 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -135,6 +135,11 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmat
 **C41** - `data` com glob fora da raiz dá `unknown` com motivo `caminho fora do repositório`, e `hashSource` devolve `null` para glob fora da raiz ou que só alcança symlink para fora (confinamento)
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmatter ficam dentro da raiz > data e hashSource recusam glob fora da raiz
 
+**C42** - Arquivo acima de `MAX_FILE_BYTES` (2 MiB) dá `unknown` com motivo `arquivo grande demais para o parse` em `symbol-exists` e `symbol-signature` (TS e Python) e `null` em `hashAnchor`, sem ler nem parsear; um arquivo de exatamente 2 MiB ainda é lido (DoS)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e de tempo do parse > arquivo acima de 2 MiB dá unknown nos checks symbol e null em hashAnchor, sem parse
+**C43** - Parse que passa do tempo máximo (2 s, `setParseTimeout` nos testes) é cancelado: os dois checks dão `unknown` com motivo `tempo de parse excedido` e `hashAnchor` devolve `null`; voltando ao padrão o mesmo arquivo decide (DoS)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e de tempo do parse > parse que passa do tempo dá unknown nos checks e null em hashAnchor
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -155,6 +160,7 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > caminhos do frontmat
 | fallback de migração, AC 15 (2) | símbolo existe C19 · símbolo ausente C29 | - |
 | carregamento da gramática, door 1 (2) | `Parser.init` rejeitado C30 · cache novo preservado C31 | - |
 | confinamento de caminho (8) | helper C38 · symbol-exists C39 · symbol-signature C39 · hashAnchor C39 · grep C40 · json-path C40 · path-exists C40 · data/hashSource C41 | - |
+| limites do parse (2) | tamanho C42 · tempo C43 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

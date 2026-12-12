@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { globInside, resolveInside } from "./confine.js";
+import { globInside, readSource } from "./confine.js";
 import { findSymbol, langOf } from "./symbols.js";
 
 /** Remove comentários e espaços para que formatação, squash e rebase não mudem o hash. */
@@ -27,14 +27,9 @@ function hashSymbolText(src: string): string {
  * não existe ou a gramática não carrega); sem símbolo ou em outra linguagem, o arquivo inteiro.
  */
 export async function hashAnchor(root: string, path: string, symbol?: string): Promise<string | null> {
-  const abs = await resolveInside(root, path);
-  if (!abs) return null;
-  let src: string;
-  try {
-    src = await readFile(abs, "utf8");
-  } catch {
-    return null;
-  }
+  const file = await readSource(root, path);
+  if (file.status !== "ok") return null; // fora da raiz, ausente ou grande demais
+  const src = file.src;
   if (!symbol || !langOf(path)) return hashText(src);
   let decls;
   try {

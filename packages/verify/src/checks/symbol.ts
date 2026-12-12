@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
 import type { Check } from "@dubito/core";
-import { OUTSIDE, resolveInside } from "../confine.js";
-import { findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
+import { OUTSIDE, readSource } from "../confine.js";
+import { ParseTimeoutError, findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
 import type { CheckResult, Ctx, Verifier } from "../types.js";
 
 type Lookup = { decls: Decl[] } | { result: CheckResult };
@@ -14,17 +13,15 @@ async function lookup(kind: string, check: Check, root: string): Promise<Lookup>
   const parts = name.split(".");
   if (!path || !name || parts.length > 2 || parts.some((x) => !x)) return { result: { outcome: "unknown", reason: `${kind}: target inválido "${check.target}" (use arquivo#nome)` } };
   if (!langOf(path)) return { result: { outcome: "unknown", reason: `${kind}: linguagem não suportada (${path})` } };
-  const abs = await resolveInside(root, path);
-  if (!abs) return { result: { outcome: "unknown", reason: `${kind}: ${OUTSIDE} (${path})` } };
-  let src: string;
-  try {
-    src = await readFile(abs, "utf8");
-  } catch {
-    return { decls: [] };
-  }
+  const file = await readSource(root, path);
+  if (file.status === "outside") return { result: { outcome: "unknown", reason: `${kind}: ${OUTSIDE} (${path})` } };
+  if (file.status === "too-large") return { result: { outcome: "unknown", reason: `${kind}: arquivo grande demais para o parse (${path})` } };
+  if (file.status !== "ok") return { decls: [] }; // arquivo ausente conta como símbolo ausente
+  const src = file.src;
   try {
     return { decls: await findSymbol(src, path, name) };
   } catch (e) {
+    if (e instanceof ParseTimeoutError) return { result: { outcome: "unknown", reason: `${kind}: tempo de parse excedido (${path})` } };
     return { result: { outcome: "unknown", reason: `${kind}: falha ao ler ${path}: ${(e as Error).message}` } };
   }
 }

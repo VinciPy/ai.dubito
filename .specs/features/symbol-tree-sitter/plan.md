@@ -40,7 +40,9 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
 Todo `path`/`target` vindo do frontmatter passa por `confine.ts` (`resolveInside`, `globInside`):
 caminho absoluto, `..` que escapa e symlink que sai da raiz (conferido por `realpath`) dão
 `unknown` (`caminho fora do repositório`) nos checks e `null` em `hashAnchor`/`hashSource`; os globs
-não seguem symlinks.
+não seguem symlinks. Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
+`hashAnchor` (`unknown` `arquivo grande demais para o parse` / `null`), e o parse tem limite de 2 s
+via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`).
 
 ```mermaid
 flowchart LR

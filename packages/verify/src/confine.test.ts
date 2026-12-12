@@ -8,7 +8,8 @@ import { grep } from "./checks/grep.js";
 import { jsonPath } from "./checks/jsonPath.js";
 import { pathExists } from "./checks/pathExists.js";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
-import { globInside, resolveInside } from "./confine.js";
+import { MAX_FILE_BYTES, globInside, resolveInside } from "./confine.js";
+import { setParseTimeout } from "./symbols.js";
 import { hashAnchor, hashSource } from "./hash.js";
 
 /** Raiz do repo com um arquivo fora dela, um symlink de arquivo e um de diretório apontando para fora. */
@@ -100,5 +101,39 @@ describe("caminhos do frontmatter ficam dentro da raiz", () => {
       expect(r.reason).toContain(REASON);
       expect(await hashSource(root, t), t).toBeNull();
     }
+  });
+});
+
+describe("limites de tamanho e de tempo do parse", () => {
+  it("arquivo acima de 2 MiB dá unknown nos checks symbol e null em hashAnchor, sem parse", async () => {
+    const { root } = await fixture();
+    await writeFile(join(root, "big.ts"), "export function f() {}\n" + "// x\n".repeat(MAX_FILE_BYTES / 5 + 10));
+    await writeFile(join(root, "big.py"), "def f(): pass\n" + "# x\n".repeat(MAX_FILE_BYTES / 4 + 10));
+    for (const f of ["big.ts", "big.py"]) {
+      const e = await symbolExists(chk("symbol-exists", `${f}#f`), { root });
+      expect(e, f).toMatchObject({ outcome: "unknown" });
+      expect(e.reason).toContain("arquivo grande demais para o parse");
+      const s = await symbolSignature(chk("symbol-signature", `${f}#f`, { expect: "()" }), { root });
+      expect(s.reason).toContain("arquivo grande demais para o parse");
+      expect(await hashAnchor(root, f, "f"), f).toBeNull();
+    }
+    await writeFile(join(root, "edge.ts"), "x".repeat(MAX_FILE_BYTES));
+    expect(await hashAnchor(root, "edge.ts")).toMatch(/^sha256:/);
+  });
+
+  it("parse que passa do tempo dá unknown nos checks e null em hashAnchor", async () => {
+    const { root } = await fixture();
+    await writeFile(join(root, "slow.ts"), "export function f() {}\n" + "const a = [1, 2, 3].map((x) => x * 2);\n".repeat(20000));
+    setParseTimeout(0);
+    try {
+      const e = await symbolExists(chk("symbol-exists", "slow.ts#f"), { root });
+      expect(e).toMatchObject({ outcome: "unknown" });
+      expect(e.reason).toContain("tempo de parse excedido");
+      expect((await symbolSignature(chk("symbol-signature", "slow.ts#f", { expect: "()" }), { root })).reason).toContain("tempo de parse excedido");
+      expect(await hashAnchor(root, "slow.ts", "f")).toBeNull();
+    } finally {
+      setParseTimeout(null);
+    }
+    expect((await symbolExists(chk("symbol-exists", "slow.ts#f"), { root })).outcome).toBe("pass");
   });
 });

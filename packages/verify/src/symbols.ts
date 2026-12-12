@@ -68,9 +68,24 @@ function language(lang: Lang): Promise<Language> {
   return p;
 }
 
+/** O parse passou do tempo máximo e foi cancelado. */
+export class ParseTimeoutError extends Error {
+  constructor() {
+    super("tempo de parse excedido");
+  }
+}
+
+/** Tempo máximo de um parse (2 s). */
+export const PARSE_TIMEOUT_MS = 2000;
+let parseTimeoutMs = PARSE_TIMEOUT_MS;
+/** Troca o tempo máximo do parse; `null` volta ao padrão. Usado nos testes. */
+export function setParseTimeout(ms: number | null): void {
+  parseTimeoutMs = ms ?? PARSE_TIMEOUT_MS;
+}
+
 /**
  * Declarações de `name` (top-level ou `Classe.metodo`) em `src`, em ordem de fonte.
- * Lança se a gramática não carrega; quem chama decide o que fazer.
+ * Lança se a gramática não carrega ou o parse passa do tempo (`ParseTimeoutError`); quem chama decide o que fazer.
  */
 export async function findSymbol(src: string, path: string, name: string): Promise<Decl[]> {
   const lang = langOf(path);
@@ -79,8 +94,11 @@ export async function findSymbol(src: string, path: string, name: string): Promi
   const parser = new Parser();
   try {
     parser.setLanguage(language_);
-    const tree = parser.parse(src);
-    if (!tree) return [];
+    const deadline = performance.now() + parseTimeoutMs;
+    // o callback devolve true para cancelar; os tipos da 0.25 o declaram como void
+    const progressCallback = (() => performance.now() > deadline) as unknown as () => void;
+    const tree = parser.parse(src, null, { progressCallback });
+    if (!tree) throw new ParseTimeoutError(); // sem progressCallback o parse nunca devolve null aqui
     try {
       const parts = name.split(".");
       if (parts.length > 2 || parts.some((x) => !x)) return [];
