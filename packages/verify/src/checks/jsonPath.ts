@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { OUTSIDE, resolveInside } from "../confine.js";
+import { OUTSIDE, clip, resolveInside } from "../confine.js";
 import type { Verifier } from "../types.js";
 
 /** target = "package.json#scripts.test"; sem expect, só checa existência. */
@@ -22,5 +22,5 @@ export const jsonPath: Verifier = async (check, { root }) => {
   if (check.expect === undefined) return { outcome: "pass" };
   return JSON.stringify(cur) === JSON.stringify(check.expect)
     ? { outcome: "pass" }
-    : { outcome: "fail", reason: `${check.target} = ${JSON.stringify(cur)}, esperado ${JSON.stringify(check.expect)}` };
+    : { outcome: "fail", reason: `${check.target} = ${clip(JSON.stringify(cur) ?? "undefined")}, esperado ${JSON.stringify(check.expect)}` };
 };

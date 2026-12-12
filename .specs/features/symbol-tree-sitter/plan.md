@@ -44,7 +44,9 @@ não seguem symlinks. Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por
 `hashAnchor` (`unknown` `arquivo grande demais para o parse` / `null`), e o parse tem limite de 2 s
 via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`). O `grep` limita o padrão a 200 caracteres, rejeita
 quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula
-arquivo acima de 2 MiB com aviso no motivo.
+arquivo acima de 2 MiB com aviso no motivo. Motivos não ecoam mais que 200 caracteres (assinatura,
+valor do `json-path`) e o erro de gramática sai sem caminho absoluto (`<pkg>` no lugar da raiz do
+pacote).
 
 ```mermaid
 flowchart LR

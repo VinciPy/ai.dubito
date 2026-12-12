@@ -1,10 +1,10 @@
 # symbol-* com tree-sitter checks
 
 Build: `pnpm typecheck`
-Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts --reporter=verbose`
+Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-45 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+48 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -145,6 +145,13 @@ Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (miti
 **C45** - `grep` pula arquivo acima de 2 MiB e diz no motivo `N arquivo(s) acima de 2 MiB pulados`, tanto em `fail` quanto em `pass` (ReDoS, mitigação)
 Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > pula arquivo acima de 2 MiB e avisa no motivo
 
+**C46** - A assinatura encontrada ecoada no motivo de `symbol-signature` é truncada a 200 caracteres, terminando em `…` (vazamento em motivos)
+Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam conteúdo nem caminhos > a assinatura ecoada em symbol-signature é truncada a 200 caracteres
+**C47** - O erro de gramática no motivo troca a raiz do pacote por `<pkg>`, remove os outros caminhos absolutos e fica em até 200 caracteres (vazamento em motivos)
+Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam conteúdo nem caminhos > erro de gramática sai sem caminho absoluto, com <pkg> no lugar da raiz do pacote, em até 200 caracteres
+**C48** - O valor lido que `json-path` ecoa no motivo é truncado a 200 caracteres, terminando em `…` (vazamento em motivos)
+Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam conteúdo nem caminhos > json-path trunca o valor lido a 200 caracteres
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -167,6 +174,7 @@ Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (miti
 | confinamento de caminho (8) | helper C38 · symbol-exists C39 · symbol-signature C39 · hashAnchor C39 · grep C40 · json-path C40 · path-exists C40 · data/hashSource C41 | - |
 | limites do parse (2) | tamanho C42 · tempo C43 | - |
 | mitigação de ReDoS no grep (2) | padrão e aninhamento C44 · arquivo grande C45 | - |
+| trechos ecoados em motivos (3) | assinatura C46 · erro de gramática C47 · valor do json-path C48 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

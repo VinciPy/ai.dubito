@@ -4,6 +4,11 @@ import fg from "fast-glob";
 
 /** Motivo padrão quando um `path`/`target` do frontmatter aponta para fora da raiz do repositório. */
 export const OUTSIDE = "caminho fora do repositório";
+/** Limite de caracteres de trecho ecoado em motivo (assinatura, valor lido, mensagem de erro). */
+export const MAX_REASON_CHARS = 200;
+/** Trunca `s` a `max` caracteres, com `…` no fim quando cortou. */
+export const clip = (s: string, max = MAX_REASON_CHARS): string => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+
 /** Tamanho máximo de arquivo que os verificadores leem para parse ou regex (2 MiB). */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 

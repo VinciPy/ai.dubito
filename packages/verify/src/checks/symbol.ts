@@ -1,6 +1,6 @@
 import type { Check } from "@dubito/core";
-import { OUTSIDE, readSource } from "../confine.js";
-import { ParseTimeoutError, findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
+import { OUTSIDE, clip, readSource } from "../confine.js";
+import { ParseTimeoutError, describeError, findSymbol, langOf, normalizeSignature, type Decl } from "../symbols.js";
 import type { CheckResult, Ctx, Verifier } from "../types.js";
 
 type Lookup = { decls: Decl[] } | { result: CheckResult };
@@ -22,7 +22,7 @@ async function lookup(kind: string, check: Check, root: string): Promise<Lookup>
     return { decls: await findSymbol(src, path, name) };
   } catch (e) {
     if (e instanceof ParseTimeoutError) return { result: { outcome: "unknown", reason: `${kind}: tempo de parse excedido (${path})` } };
-    return { result: { outcome: "unknown", reason: `${kind}: falha ao ler ${path}: ${(e as Error).message}` } };
+    return { result: { outcome: "unknown", reason: `${kind}: falha ao ler ${path}: ${describeError(e)}` } };
   }
 }
 
@@ -48,5 +48,5 @@ export const symbolSignature: Verifier = async (check, { root }: Ctx) => {
   if (sigs.length === 0) return { outcome: "unknown", reason: `symbol-signature: ${check.target} não é chamável` };
   const want = normalizeSignature(check.expect);
   if (sigs.some((s) => normalizeSignature(s) === want)) return { outcome: "pass" };
-  return { outcome: "fail", reason: `${check.target}: assinatura ${sigs.join(" | ")}, esperada ${check.expect}` };
+  return { outcome: "fail", reason: `${check.target}: assinatura ${clip(sigs.join(" | "))}, esperada ${check.expect}` };
 };

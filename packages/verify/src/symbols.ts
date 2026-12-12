@@ -1,5 +1,7 @@
 import { createRequire } from "node:module";
 import { extname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { clip } from "./confine.js";
 import { Language, Parser, type Node } from "web-tree-sitter";
 
 export type Lang = "typescript" | "tsx" | "javascript" | "python";
@@ -66,6 +68,20 @@ function language(lang: Lang): Promise<Language> {
     cache.set(lang, p);
   }
   return p;
+}
+
+const PKG_ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
+
+/** Mensagem de erro para motivo: raiz do pacote vira `<pkg>`, demais caminhos absolutos somem, no máximo 200 caracteres. */
+export function describeError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  return clip(
+    msg
+      .split(PKG_ROOT).join("<pkg>")
+      .replace(/(?<![\w.>])(?:[A-Za-z]:)?[\\/](?:[\w.@+~-]+[\\/])+[\w.@+~-]*/g, "<caminho>")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 }
 
 /** O parse passou do tempo máximo e foi cancelado. */
