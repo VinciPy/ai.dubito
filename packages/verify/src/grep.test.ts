@@ -28,6 +28,21 @@ describe("grep contra ReDoS (mitigação)", () => {
     expect((await run(root, `*.ts::${"a".repeat(200)}`)).reason ?? "").not.toContain(REASON); // 200 ainda vale
   });
 
+  it("aceita grupo repetido com separador literal obrigatório e barra o que o separador opcional deixa perigoso", async () => {
+    const root = await mkdtemp(join(tmpdir(), "aimem-grep-"));
+    await writeFile(join(root, "v.txt"), "version 1.22.3\n");
+    for (const ok of ["(\\d+\\.)+\\d+", "(\\d+,)*\\d+", "(?:\\w+-)+\\w+", "(a+b)+", "(a+)?b"]) {
+      expect(hasNestedQuantifier(ok), ok).toBe(false);
+    }
+    expect((await run(root, "*.txt::(\\d+\\.)+\\d+")).outcome).toBe("pass");
+    for (const bad of ["(a+)+$", "(a*)*", "(\\w+\\s?)+$", "(\\w+\\s*)+x", "(a|b+){2,}", "(a+b?)*", "((a+))+", "(?:a+)+"]) {
+      expect(hasNestedQuantifier(bad), bad).toBe(true);
+      const r = await run(root, `*.txt::${bad}`);
+      expect(r.outcome, bad).toBe("unknown");
+      expect(r.reason).toContain(REASON);
+    }
+  });
+
   it("pula arquivo acima de 2 MiB e avisa no motivo", async () => {
     const root = await mkdtemp(join(tmpdir(), "aimem-grep-"));
     await writeFile(join(root, "big.txt"), "needle\n" + "x".repeat(MAX_FILE_BYTES));

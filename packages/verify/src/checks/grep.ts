@@ -7,27 +7,72 @@ import type { CheckResult, Verifier } from "../types.js";
 export const MAX_PATTERN_LENGTH = 200;
 
 /**
- * Heurística (mitigação, não prova): quantificador aninhado óbvio, isto é, um grupo que contém
- * `+`, `*` ou `{n,}` e que é ele mesmo repetido por `+`, `*` ou `{n,}`: `(a+)+`, `(a*)*`, `(a+)*`,
- * `(a|b+){2,}`. Escapes e classes de caracteres são ignorados antes. Não pega alternância
- * sobreposta como `(a|a)*`; por isso o limite de tamanho do padrão e do arquivo também valem.
+ * Heurística (mitigação, não prova): barra o grupo repetido por `+`, `*` ou `{n,}` cujo conteúdo
+ * termina em quantificador ilimitado sem um separador obrigatório depois dele: `(a+)+`, `(a*)*`,
+ * `(a|b+){2,}`, `(\w+\s?)+$` (o `\s?` é opcional, então não separa). Um literal obrigatório no fim
+ * do grupo, como o `\.` de `(\d+\.)+\d+`, torna o padrão aceito. Não pega alternância sobreposta
+ * como `(a|a)*` nem separador que sobrepõe o quantificador como `(.*a)*`; por isso o limite de
+ * tamanho do padrão e do arquivo também valem. Escapes e classes de caracteres são ignorados antes.
  */
 export function hasNestedQuantifier(pattern: string): boolean {
   const flat = pattern.replace(/\\./g, "x").replace(/\[(?:\\.|[^\]\\])*\]/g, "x");
-  const open = /[+*]|\{\d+,\d*\}/;
-  const stack: boolean[] = []; // por grupo aberto: já viu quantificador dentro?
-  for (let i = 0; i < flat.length; i++) {
-    const c = flat[i]!;
-    if (c === "(") stack.push(false);
-    else if (c === ")") {
-      const inner = stack.pop() ?? false;
-      if (inner && open.test(flat.slice(i + 1).match(/^(?:[+*]|\{\d+,\d*\})/)?.[0] ?? "")) return true;
-      if (inner && stack.length) stack[stack.length - 1] = true;
-    } else if (stack.length && (c === "+" || c === "*" || (c === "{" && /^\{\d+,\d*\}/.test(flat.slice(i))))) {
-      stack[stack.length - 1] = true;
+  let i = 0;
+  let bad = false;
+  /** Quantificador em `i`: ilimitado, opcional (mínimo 0) ou obrigatório; avança também o `?`/`+` de lazy/possessivo. */
+  const quant = (): "unbounded" | "optional" | "once" => {
+    const c = flat[i];
+    let q: "unbounded" | "optional" | "once" | null = null;
+    if (c === "+" || c === "*") q = "unbounded";
+    else if (c === "?") q = "optional";
+    else if (c === "{") {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(flat.slice(i));
+      if (m) {
+        i += m[0].length - 1;
+        q = m[2] !== undefined && m[3] === "" ? "unbounded" : m[1] === "0" ? "optional" : "once";
+      }
     }
+    if (!q) return "once";
+    i++;
+    if (flat[i] === "?" || flat[i] === "+") i++;
+    return q;
+  };
+  /** Lê uma sequência com alternativas até `)`; devolve se alguma termina em quantificador ilimitado sem separador obrigatório. */
+  const seq = (): boolean => {
+    let anyRisky = false;
+    let risky = false;
+    while (i < flat.length && flat[i] !== ")") {
+      const c = flat[i]!;
+      if (c === "|") {
+        anyRisky ||= risky;
+        risky = false;
+        i++;
+        continue;
+      }
+      if (c === "^" || c === "$") {
+        i++;
+        continue;
+      }
+      let inner = false;
+      const group = c === "(";
+      if (group) {
+        i++;
+        if (flat[i] === "?") i += /^\?(?:<[=!]|<[^>]*>|[:=!])/.exec(flat.slice(i))?.[0].length ?? 1;
+        inner = seq();
+        if (flat[i] === ")") i++;
+      } else i++;
+      const q = quant();
+      if (group && q === "unbounded" && inner) bad = true;
+      if (q === "unbounded") risky = true;
+      else if (q === "optional") risky ||= inner;
+      else risky = inner;
+    }
+    return anyRisky || risky;
+  };
+  while (i < flat.length) {
+    seq();
+    if (i < flat.length) i++; // `)` sobrando
   }
-  return false;
+  return bad;
 }
 
 /** target = "src/billing/**::: number"; expect = "present" | "absent" (padrão present). Troca por ripgrep depois. */

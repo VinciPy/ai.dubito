@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-54 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+55 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -140,7 +140,7 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e
 **C43** - Parse que passa do tempo máximo (2 s, `setParseTimeout` nos testes) é cancelado: os dois checks dão `unknown` com motivo `tempo de parse excedido` e `hashAnchor` devolve `null`; voltando ao padrão o mesmo arquivo decide (DoS)
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e de tempo do parse > parse que passa do tempo dá unknown nos checks e null em hashAnchor
 
-**C44** - `grep` dá `unknown` com motivo `padrão inválido ou grande demais` para padrão com mais de 200 caracteres, regex inválida e quantificador aninhado óbvio (`(a+)+`, `(a*)*`, `(a+)*`, `(x|a+){2,}`, `((a+))+`, `(?:a+)+`); padrões comuns (`: number`, `(foo|bar)+`, `\(a\+\)\+`, `[+*]+`) e de exatamente 200 caracteres seguem aceitos (ReDoS, mitigação)
+**C44** - `grep` dá `unknown` com motivo `padrão inválido ou grande demais` para padrão com mais de 200 caracteres, regex inválida e quantificador aninhado óbvio (`(a+)+`, `(a*)*`, `(a+)*`, `(x|a+){2,}`, `((a+))+`, `(?:a+)+`); padrões comuns (`: number`, `(foo|bar)+`, `\(a\+\)\+`, `[+*]+`) e de exatamente 200 caracteres seguem aceitos (ReDoS, mitigação; afinado em C55)
 Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > rejeita quantificador aninhado óbvio e padrão longo, mas aceita padrões comuns
 **C45** - `grep` pula arquivo acima de 2 MiB e diz no motivo `N arquivo(s) acima de 2 MiB pulados`, tanto em `fail` quanto em `pass` (ReDoS, mitigação)
 Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > pula arquivo acima de 2 MiB e avisa no motivo
@@ -168,6 +168,8 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > AC 14: hash sem sím
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > symlink de arquivo para dentro da raiz > é aceito por path-exists, grep e hashSource; para fora é descartado; quebrado não lança
 **C54** - Com `namespace A.B { }` ou `declare module "x" { }` no topo e o símbolo não achado, `symbol-exists` e `symbol-signature` dão `unknown` com `forma não suportada: namespace composto ou módulo com nome em string` e `hashAnchorDetailed` dá `{hash: null, reason}`; símbolo achado normalmente não muda e arquivo sem essas formas segue dando `fail` (AC 1, AC 11, AC 13)
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > namespace composto e módulo com nome em string > dão unknown (não fail) quando o símbolo não é achado, e o hash é null com o motivo; símbolo achado não muda
+**C55** - A heurística do `grep` aceita o grupo repetido que termina em separador literal obrigatório (`(\d+\.)+\d+`, `(\d+,)*\d+`, `(?:\w+-)+\w+`, `(a+b)+`, `(a+)?b`) e barra com `unknown` o que termina em quantificador ilimitado ou opcional (`(a+)+$`, `(a*)*`, `(\w+\s?)+$`, `(\w+\s*)+x`, `(a|b+){2,}`, `(a+b?)*`, `((a+))+`, `(?:a+)+`) (ReDoS, mitigação)
+Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > aceita grupo repetido com separador literal obrigatório e barra o que o separador opcional deixa perigoso
 
 ## Coverage
 
@@ -199,6 +201,7 @@ Proof: run unit | ✓ packages/verify/src/symbol.test.ts > namespace composto e 
 | AC 14 acima de 2 MiB (3) | sem símbolo C52 · extensão não suportada C52 · com símbolo C52 | - |
 | symlinks de arquivo (3) | interno C53 · para fora C53 · quebrado C53 | - |
 | forma não suportada (4) | namespace composto C54 · módulo string C54 · símbolo achado inalterado C54 · arquivo sem a forma segue fail C54 | - |
+| heurística de ReDoS afinada (2) | aceitos com separador C55 · barrados sem separador obrigatório C55 | - |
 
 ## Swept
 

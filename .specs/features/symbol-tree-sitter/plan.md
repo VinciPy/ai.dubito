@@ -44,7 +44,7 @@ não atravessam symlink de diretório, mas listam symlink de arquivo e o `realpa
 vale, fora da raiz é descartado). Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
 `hashAnchor` com `symbol` em linguagem suportada (`unknown` `arquivo grande demais para o parse` / `null`; sem símbolo o hash do arquivo inteiro não tem limite, AC 14), e o parse tem limite de 2 s
 via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`). O `grep` limita o padrão a 200 caracteres, rejeita
-quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula
+grupo repetido que termina em quantificador ilimitado sem separador literal obrigatório, por heurística (`unknown` `padrão inválido ou grande demais`; `(\d+\.)+\d+` passa, `(a+)+$` e `(\w+\s?)+$` não) e pula
 arquivo acima de 2 MiB com aviso no motivo. Motivos não ecoam mais que 200 caracteres (assinatura,
 valor do `json-path`) e o erro de gramática sai sem caminho absoluto (`<pkg>` no lugar da raiz do
 pacote). `dubito add` diferencia `arquivo#nome não existe; âncora sem hash` (ausente) de
@@ -179,7 +179,7 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
 | `namespace A.B` (nome composto) e `declare module "x"` (nome string) | o parser só resolve namespace/module de nome simples; se o símbolo não é achado e o arquivo tem uma dessas formas no topo, `symbol-*` dá `unknown` (`forma não suportada: namespace composto ou módulo com nome em string`) e `hashAnchor` dá `null` com o mesmo motivo, em vez de `fail` |
 | Comparação semântica de tipos (aliases, ordem de union, `Array<T>` vs `T[]`) | user escolheu texto normalizado |
 | Incluir `symbol-signature` no prompt da destilação (`distill.ts:58`) | muda o comportamento do extrator com LLM; vira item próprio |
-| Prova de ausência de ReDoS no `grep` | o limite de 200 caracteres e a heurística de quantificador aninhado são mitigação: alternância sobreposta como `(a|a)*` passa; a troca para ripgrep (motor sem backtracking) fecha o assunto |
+| Prova de ausência de ReDoS no `grep` | o limite de 200 caracteres e a heurística de quantificador aninhado são mitigação: alternância sobreposta como `(a|a)*` e separador que sobrepõe o quantificador como `(.*a)*` passam, e um grupo perigoso só é barrado se não houver literal obrigatório no fim (limitação documentada); a troca para ripgrep (motor sem backtracking) fecha o assunto |
 | Usar tree-sitter no `grep` ou no hook Rust | o hook só lê o índice; o grep troca para ripgrep em outro item |
 
 ## Assumptions
