@@ -70,14 +70,14 @@ export async function globInside(root: string, pattern: string, opts: { onlyFile
 
 export type Source = { status: "ok"; src: string } | { status: "outside" | "missing" | "too-large" };
 
-/** Lê um arquivo de texto confinado à raiz e limitado a `MAX_FILE_BYTES`. */
-export async function readSource(root: string, rel: string): Promise<Source> {
+/** Lê um arquivo de texto confinado à raiz e limitado a `maxBytes` (padrão `MAX_FILE_BYTES`). */
+export async function readSource(root: string, rel: string, maxBytes = MAX_FILE_BYTES): Promise<Source> {
   const abs = await resolveInside(root, rel);
   if (!abs) return { status: "outside" };
   try {
     const st = await stat(abs);
     if (!st.isFile()) return { status: "missing" };
-    if (st.size > MAX_FILE_BYTES) return { status: "too-large" };
+    if (st.size > maxBytes) return { status: "too-large" };
     return { status: "ok", src: await readFile(abs, "utf8") };
   } catch {
     return { status: "missing" };

@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-51 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+52 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -160,6 +160,11 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por 
 **C51** - `dubito add` mantém `a.ts#nada não existe; âncora sem hash` para símbolo ausente e avisa `a.ts#f: não foi possível calcular o hash (<motivo>); âncora sem hash` para arquivo grande demais, caminho fora da raiz e gramática que falha (aviso do add)
 Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por motivo > símbolo ausente mantém o texto antigo; falha de gramática, tamanho e caminho citam o motivo
 
+### Achados do segundo Verifier
+
+**C52** - Sem `symbol` ou em extensão não suportada, `hashAnchor` devolve o hash do arquivo inteiro (`hashText`) mesmo acima de 2 MiB; com `symbol` em linguagem suportada acima de 2 MiB devolve `null` com o motivo `arquivo grande demais para o parse` (AC 14)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > AC 14: hash sem símbolo não tem limite de tamanho > arquivo acima de 2 MiB sem símbolo ou em extensão não suportada dá o hash do arquivo inteiro; com símbolo dá null com motivo
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -187,6 +192,7 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por 
 | aviso do `dubito add` (4) | símbolo ausente C51 · falha de gramática C51 · tamanho C51 · caminho C51 (API `hashAnchorDetailed` C50) | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
+| AC 14 acima de 2 MiB (3) | sem símbolo C52 · extensão não suportada C52 · com símbolo C52 | - |
 
 ## Swept
 

@@ -10,7 +10,7 @@ import { pathExists } from "./checks/pathExists.js";
 import { symbolExists, symbolSignature } from "./checks/symbol.js";
 import { MAX_FILE_BYTES, globInside, resolveInside } from "./confine.js";
 import { setParseTimeout } from "./symbols.js";
-import { hashAnchor, hashSource } from "./hash.js";
+import { hashAnchor, hashAnchorDetailed, hashSource, hashText } from "./hash.js";
 
 /** Raiz do repo com um arquivo fora dela, um symlink de arquivo e um de diretório apontando para fora. */
 async function fixture() {
@@ -135,5 +135,19 @@ describe("limites de tamanho e de tempo do parse", () => {
       setParseTimeout(null);
     }
     expect((await symbolExists(chk("symbol-exists", "slow.ts#f"), { root })).outcome).toBe("pass");
+  });
+});
+
+describe("AC 14: hash sem símbolo não tem limite de tamanho", () => {
+  it("arquivo acima de 2 MiB sem símbolo ou em extensão não suportada dá o hash do arquivo inteiro; com símbolo dá null com motivo", async () => {
+    const { root } = await fixture();
+    const body = "export function f() {}\n" + "// x\n".repeat(MAX_FILE_BYTES / 5 + 10) + "const k = 1;\n";
+    await writeFile(join(root, "huge.ts"), body);
+    await writeFile(join(root, "huge.go"), body);
+    expect(await hashAnchor(root, "huge.ts")).toBe(hashText(body));
+    expect(await hashAnchor(root, "huge.go", "f")).toBe(hashText(body));
+    const d = await hashAnchorDetailed(root, "huge.ts", "f");
+    expect(d.hash).toBeNull();
+    expect(d.reason).toContain("arquivo grande demais para o parse");
   });
 });

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { OUTSIDE, globInside, readSource } from "./confine.js";
+import { MAX_FILE_BYTES, OUTSIDE, globInside, readSource } from "./confine.js";
 import { ParseTimeoutError, describeError, findSymbol, langOf } from "./symbols.js";
 
 /** Remove comentários e espaços para que formatação, squash e rebase não mudem o hash. */
@@ -9,7 +9,7 @@ export function normalize(src: string): string {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:])\/\/.*$/gm, "$1")
-    .replace(/^\s*#.*$/gm, "")
+    .replace(/^[^\S\r\n]*#.*$/gm, "")
     .replace(/\s+/g, "");
 }
 
@@ -35,12 +35,14 @@ export interface AnchorHash {
  * gramática que não carrega dão `hash: null` com `reason`.
  */
 export async function hashAnchorDetailed(root: string, path: string, symbol?: string): Promise<AnchorHash> {
-  const file = await readSource(root, path);
+  // o limite de tamanho vale só para o parse: sem símbolo ou em extensão não suportada, o arquivo inteiro (AC 14)
+  const parse = !!symbol && !!langOf(path);
+  const file = await readSource(root, path, parse ? MAX_FILE_BYTES : Infinity);
   if (file.status === "outside") return { hash: null, reason: OUTSIDE };
   if (file.status === "too-large") return { hash: null, reason: "arquivo grande demais para o parse" };
   if (file.status !== "ok") return { hash: null };
   const src = file.src;
-  if (!symbol || !langOf(path)) return { hash: hashText(src) };
+  if (!parse) return { hash: hashText(src) };
   let decls;
   try {
     decls = await findSymbol(src, path, symbol);

@@ -41,7 +41,7 @@ Todo `path`/`target` vindo do frontmatter passa por `confine.ts` (`resolveInside
 caminho absoluto, `..` que escapa e symlink que sai da raiz (conferido por `realpath`) dão
 `unknown` (`caminho fora do repositório`) nos checks e `null` em `hashAnchor`/`hashSource`; os globs
 não seguem symlinks. Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
-`hashAnchor` (`unknown` `arquivo grande demais para o parse` / `null`), e o parse tem limite de 2 s
+`hashAnchor` com `symbol` em linguagem suportada (`unknown` `arquivo grande demais para o parse` / `null`; sem símbolo o hash do arquivo inteiro não tem limite, AC 14), e o parse tem limite de 2 s
 via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`). O `grep` limita o padrão a 200 caracteres, rejeita
 quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula
 arquivo acima de 2 MiB com aviso no motivo. Motivos não ecoam mais que 200 caracteres (assinatura,
@@ -163,7 +163,7 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
 13. IF o símbolo não é encontrado ou a gramática não carrega THEN `hashAnchor` SHALL devolver `null` (o verify vê hash mudado;
     `dubito add` avisa e grava a âncora sem hash, como já faz com arquivo inexistente)
 14. WHERE a âncora não tem `symbol` ou a extensão não é suportada `hashAnchor` SHALL seguir
-    devolvendo o hash do arquivo inteiro, idêntico ao de hoje
+    devolvendo o hash do arquivo inteiro, idêntico ao de hoje e sem o limite de 2 MiB
 15. IF o símbolo existe e só o hash do arquivo inteiro bate com o gravado THEN o verify SHALL tratar a âncora como não mudada (`hashChanged = false`), e `verify --fix` SHALL
     regravar a âncora com o hash do símbolo e atualizar `verified` (AD-001)
     - memória antiga, arquivo intocado → status mantido, sem `suspect`; memória antiga, outra
