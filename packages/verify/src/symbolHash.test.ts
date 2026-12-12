@@ -231,6 +231,23 @@ describe("hash do trecho e comentários", () => {
     expect(await h("a.ts", "function f() {\n  return 1; // x\n}\n", "f")).toBe(await h("a.ts", "function f() {\n  /* y */ return 1;\n}\n", "f"));
   });
 
+  it("Python: a indentação conta (mover return para fora do if muda o hash); espaço interno e comentário não", async () => {
+    const h = async (src: string) => hashAnchor(await repo({ "a.py": src }), "a.py", "f");
+    const dentro = "def f(a):\n    if a:\n        a = 1\n        return a\n    return 0\n";
+    const fora = "def f(a):\n    if a:\n        a = 1\n    return a\n    return 0\n";
+    expect(await h(dentro)).not.toBe(await h(fora));
+    const solto = "def f(a):\n    if a:\n        a   =   1  # um\n        # só comentário\n        return  a   \n    return 0\n";
+    expect(await h(solto)).toBe(await h(dentro));
+    // método: a indentação do corpo conta também dentro de uma classe
+    const m = async (src: string) => hashAnchor(await repo({ "b.py": src }), "b.py", "C.m");
+    expect(await m("class C:\n    def m(self, a):\n        if a:\n            return 1\n        return 2\n")).not.toBe(
+      await m("class C:\n    def m(self, a):\n        if a:\n            pass\n            return 1\n        return 2\n"),
+    );
+    // TS segue sem depender de indentação
+    const t = async (src: string) => hashAnchor(await repo({ "a.ts": src }), "a.ts", "f");
+    expect(await t("function f(a) {\n  if (a) {\n    return 1;\n  }\n}\n")).toBe(await t("function f(a) { if (a) { return 1; } }\n"));
+  });
+
   it("hash sem símbolo segue idêntico ao hashText do arquivo", async () => {
     const src = "def f(a):\n    return a // 2  # c\n";
     expect(await hashAnchor(await repo({ "a.py": src }), "a.py")).toBe(hashText(src));

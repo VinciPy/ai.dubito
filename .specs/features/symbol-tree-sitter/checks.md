@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-55 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+56 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -170,6 +170,8 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > symlink de arquivo p
 Proof: run unit | ✓ packages/verify/src/symbol.test.ts > namespace composto e módulo com nome em string > dão unknown (não fail) quando o símbolo não é achado, e o hash é null com o motivo; símbolo achado não muda
 **C55** - A heurística do `grep` aceita o grupo repetido que termina em separador literal obrigatório (`(\d+\.)+\d+`, `(\d+,)*\d+`, `(?:\w+-)+\w+`, `(a+b)+`, `(a+)?b`) e barra com `unknown` o que termina em quantificador ilimitado ou opcional (`(a+)+$`, `(a*)*`, `(\w+\s?)+$`, `(\w+\s*)+x`, `(a|b+){2,}`, `(a+b?)*`, `((a+))+`, `(?:a+)+`) (ReDoS, mitigação)
 Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > aceita grupo repetido com separador literal obrigatório e barra o que o separador opcional deixa perigoso
+**C56** - Em Python o hash do símbolo preserva as quebras de linha e a indentação inicial: mover um `return` para fora do `if` (mesmos tokens) muda o hash, enquanto reformatar espaços internos, comentar ou deixar linha só de comentário não muda; TS/JS segue sem depender de indentação (AC 12)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > hash do trecho e comentários > Python: a indentação conta (mover return para fora do if muda o hash); espaço interno e comentário não
 
 ## Coverage
 
@@ -202,6 +204,7 @@ Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (miti
 | symlinks de arquivo (3) | interno C53 · para fora C53 · quebrado C53 | - |
 | forma não suportada (4) | namespace composto C54 · módulo string C54 · símbolo achado inalterado C54 · arquivo sem a forma segue fail C54 | - |
 | heurística de ReDoS afinada (2) | aceitos com separador C55 · barrados sem separador obrigatório C55 | - |
+| indentação no hash Python (3) | mover return C56 · espaço e comentário C56 · TS/JS inalterado C56 | - |
 
 ## Swept
 

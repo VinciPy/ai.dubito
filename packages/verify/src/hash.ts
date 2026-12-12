@@ -17,9 +17,20 @@ export function hashText(src: string): string {
   return `sha256:${createHash("sha256").update(normalize(src)).digest("hex")}`;
 }
 
-/** Hash de um trecho de símbolo: os comentários já saíram pelos nós do tree-sitter, só resta tirar o espaço. */
-function hashSymbolText(src: string): string {
-  return `sha256:${createHash("sha256").update(src.replace(/\s+/g, "")).digest("hex")}`;
+/**
+ * Hash de um trecho de símbolo: os comentários já saíram pelos nós do tree-sitter. Em TS/JS tira todo
+ * espaço; em Python a indentação é sintaxe, então cada linha mantém a indentação inicial, reduz o espaço
+ * interno ao que separa duas palavras (`return a`), perde o espaço do fim e as linhas vazias (inclusive as que só tinham comentário) saem.
+ */
+function hashSymbolText(src: string, python: boolean): string {
+  const text = python
+    ? src
+        .split("\n")
+        .map((l) => /^[ \t]*/.exec(l)![0] + l.trim().replace(/\s+/g, " ").replace(/ (?![\w$])|(?<![\w$]) /g, ""))
+        .filter((l) => l.trim())
+        .join("\n")
+    : src.replace(/\s+/g, "");
+  return `sha256:${createHash("sha256").update(text).digest("hex")}`;
 }
 
 /** Resultado de `hashAnchorDetailed`: `reason` só vem quando o hash não pôde ser calculado por uma falha (não por arquivo ou símbolo ausente). */
@@ -50,7 +61,7 @@ export async function hashAnchorDetailed(root: string, path: string, symbol?: st
     // gramática não carrega ou parse lento: nunca grava um hash de outra natureza
     return { hash: null, reason: e instanceof ParseTimeoutError || e instanceof UnsupportedFormError ? e.message : describeError(e) };
   }
-  return decls.length ? { hash: hashSymbolText(decls.map((d) => d.text).join("\n")) } : { hash: null };
+  return decls.length ? { hash: hashSymbolText(decls.map((d) => d.text).join("\n"), langOf(path) === "python") } : { hash: null };
 }
 
 /** Hash da âncora (ver `hashAnchorDetailed`); `null` quando não há hash. */
