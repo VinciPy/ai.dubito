@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { Frontmatter, loadAll, type Memory } from "@dubito/core";
 import { add } from "../../cli/src/commands.js";
 import { refreshVerified, verifyMemory } from "./cascade.js";
-import { hashAnchor, hashText } from "./hash.js";
+import { hashAnchor, hashAnchorDetailed, hashText } from "./hash.js";
+import { MAX_FILE_BYTES } from "./confine.js";
 import { setLanguageLoader } from "./symbols.js";
 
 async function repo(files: Record<string, string>): Promise<string> {
@@ -107,6 +108,49 @@ describe("add com gramática indisponível", () => {
       expect(file!.hash).toMatch(/^sha256:/);
     } finally {
       vi.restoreAllMocks();
+      setLanguageLoader(null);
+    }
+  });
+});
+
+describe("aviso do add por motivo", () => {
+  let n = 0;
+  const addAnchor = async (root: string, anchor: string) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await add(root, "env-fact", { scope: "team", text: `texto distinto numero ${++n} para ${anchor}`, anchor: [anchor], check: [], tag: [], evidence: [] });
+      return warn.mock.calls.flat().join(" ");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  };
+
+  it("hashAnchorDetailed dá hash, ausência sem motivo e falha com motivo; hashAnchor segue igual", async () => {
+    const root = await repo({ "a.ts": TS("+", "*") });
+    await writeFile(join(root, "big.ts"), "export function f() {}\n" + "// x\n".repeat(MAX_FILE_BYTES / 5 + 10));
+    expect((await hashAnchorDetailed(root, "a.ts", "charge")).hash).toBe(await hashAnchor(root, "a.ts", "charge"));
+    expect(await hashAnchorDetailed(root, "a.ts", "nada")).toEqual({ hash: null });
+    expect(await hashAnchorDetailed(root, "ausente.ts", "f")).toEqual({ hash: null });
+    expect(await hashAnchorDetailed(root, "../x.ts", "f")).toEqual({ hash: null, reason: "caminho fora do repositório" });
+    expect(await hashAnchorDetailed(root, "big.ts", "f")).toEqual({ hash: null, reason: "arquivo grande demais para o parse" });
+    expect(await hashAnchor(root, "big.ts", "f")).toBeNull();
+  });
+
+  it("símbolo ausente mantém o texto antigo; falha de gramática, tamanho e caminho citam o motivo", async () => {
+    const root = await repo({ "a.ts": TS("+", "*") });
+    await writeFile(join(root, "big.ts"), "export function f() {}\n" + "// x\n".repeat(MAX_FILE_BYTES / 5 + 10));
+    expect(await addAnchor(root, "a.ts#nada")).toContain("a.ts#nada não existe; âncora sem hash");
+    expect(await addAnchor(root, "big.ts#f")).toContain("big.ts#f: não foi possível calcular o hash (arquivo grande demais para o parse); âncora sem hash");
+    expect(await addAnchor(root, "../fora.ts#f")).toContain("não foi possível calcular o hash (caminho fora do repositório); âncora sem hash");
+    setLanguageLoader(async () => {
+      throw new Error("wasm quebrado");
+    });
+    try {
+      const w = await addAnchor(root, "a.ts#charge");
+      expect(w).toContain("a.ts#charge: não foi possível calcular o hash (wasm quebrado); âncora sem hash");
+      expect(w).not.toContain("não existe");
+    } finally {
       setLanguageLoader(null);
     }
   });

@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-49 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+51 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -155,6 +155,11 @@ Proof: run unit | ✓ packages/verify/src/reasons.test.ts > motivos não vazam c
 **C49** - `web-tree-sitter`, `tree-sitter-typescript`, `tree-sitter-javascript` e `tree-sitter-python` estão em versão exata (sem `^` nem `~`) em `packages/verify/package.json`, e `pnpm install --frozen-lockfile` passa (cadeia de suprimentos)
 Proof: run unit | ✓ packages/verify/src/deps.test.ts > dependências de parse > web-tree-sitter e as gramáticas estão fixadas em versão exata
 
+**C50** - `hashAnchorDetailed` devolve `{hash}` quando calcula, `{hash: null}` sem motivo para arquivo ou símbolo ausente, e `{hash: null, reason}` para caminho fora da raiz e arquivo grande demais; `hashAnchor` segue com a mesma assinatura e o mesmo retorno (aviso do add)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por motivo > hashAnchorDetailed dá hash, ausência sem motivo e falha com motivo; hashAnchor segue igual
+**C51** - `dubito add` mantém `a.ts#nada não existe; âncora sem hash` para símbolo ausente e avisa `a.ts#f: não foi possível calcular o hash (<motivo>); âncora sem hash` para arquivo grande demais, caminho fora da raiz e gramática que falha (aviso do add)
+Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por motivo > símbolo ausente mantém o texto antigo; falha de gramática, tamanho e caminho citam o motivo
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -179,6 +184,7 @@ Proof: run unit | ✓ packages/verify/src/deps.test.ts > dependências de parse 
 | mitigação de ReDoS no grep (2) | padrão e aninhamento C44 · arquivo grande C45 | - |
 | trechos ecoados em motivos (3) | assinatura C46 · erro de gramática C47 · valor do json-path C48 | - |
 | dependências fixadas (4) | `web-tree-sitter` C49 · `tree-sitter-typescript` C49 · `tree-sitter-javascript` C49 · `tree-sitter-python` C49 | - |
+| aviso do `dubito add` (4) | símbolo ausente C51 · falha de gramática C51 · tamanho C51 · caminho C51 (API `hashAnchorDetailed` C50) | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 

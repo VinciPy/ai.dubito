@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { globInside, readSource } from "./confine.js";
-import { findSymbol, langOf } from "./symbols.js";
+import { OUTSIDE, globInside, readSource } from "./confine.js";
+import { ParseTimeoutError, describeError, findSymbol, langOf } from "./symbols.js";
 
 /** Remove comentários e espaços para que formatação, squash e rebase não mudem o hash. */
 export function normalize(src: string): string {
@@ -22,22 +22,38 @@ function hashSymbolText(src: string): string {
   return `sha256:${createHash("sha256").update(src.replace(/\s+/g, "")).digest("hex")}`;
 }
 
+/** Resultado de `hashAnchorDetailed`: `reason` só vem quando o hash não pôde ser calculado por uma falha (não por arquivo ou símbolo ausente). */
+export interface AnchorHash {
+  hash: string | null;
+  reason?: string;
+}
+
 /**
- * Hash da âncora. Com `symbol` em TS/JS/Python, cobre só as declarações do símbolo (null se ele
- * não existe ou a gramática não carrega); sem símbolo ou em outra linguagem, o arquivo inteiro.
+ * Hash da âncora, com o motivo da falha. Com `symbol` em TS/JS/Python, cobre só as declarações do
+ * símbolo (`hash: null` sem `reason` se ele ou o arquivo não existe); sem símbolo ou em outra
+ * linguagem, o arquivo inteiro. Caminho fora da raiz, arquivo grande demais, parse lento e
+ * gramática que não carrega dão `hash: null` com `reason`.
  */
-export async function hashAnchor(root: string, path: string, symbol?: string): Promise<string | null> {
+export async function hashAnchorDetailed(root: string, path: string, symbol?: string): Promise<AnchorHash> {
   const file = await readSource(root, path);
-  if (file.status !== "ok") return null; // fora da raiz, ausente ou grande demais
+  if (file.status === "outside") return { hash: null, reason: OUTSIDE };
+  if (file.status === "too-large") return { hash: null, reason: "arquivo grande demais para o parse" };
+  if (file.status !== "ok") return { hash: null };
   const src = file.src;
-  if (!symbol || !langOf(path)) return hashText(src);
+  if (!symbol || !langOf(path)) return { hash: hashText(src) };
   let decls;
   try {
     decls = await findSymbol(src, path, symbol);
-  } catch {
-    return null; // gramática não carrega: nunca grava um hash de outra natureza
+  } catch (e) {
+    // gramática não carrega ou parse lento: nunca grava um hash de outra natureza
+    return { hash: null, reason: e instanceof ParseTimeoutError ? e.message : describeError(e) };
   }
-  return decls.length ? hashSymbolText(decls.map((d) => d.text).join("\n")) : null;
+  return decls.length ? { hash: hashSymbolText(decls.map((d) => d.text).join("\n")) } : { hash: null };
+}
+
+/** Hash da âncora (ver `hashAnchorDetailed`); `null` quando não há hash. */
+export async function hashAnchor(root: string, path: string, symbol?: string): Promise<string | null> {
+  return (await hashAnchorDetailed(root, path, symbol)).hash;
 }
 
 /**

@@ -29,7 +29,7 @@ import {
   type Memory,
 } from "@dubito/core";
 import {
-  hashAnchor,
+  hashAnchorDetailed,
   hashSource,
   judgeSuspects,
   refreshVerified,
@@ -165,9 +165,11 @@ export async function add(root: string, typeRaw: string, o: AddOpts): Promise<vo
   for (const raw of o.anchor) {
     const a = parseAnchor(raw);
     if ("path" in a) {
-      const h = await hashAnchor(root, a.path, a.symbol);
-      if (!h) console.warn(`aviso: ${a.symbol ? `${a.path}#${a.symbol}` : a.path} não existe; âncora sem hash`);
-      else a.hash = h;
+      const { hash, reason } = await hashAnchorDetailed(root, a.path, a.symbol);
+      const label = a.symbol ? `${a.path}#${a.symbol}` : a.path;
+      if (hash) a.hash = hash;
+      else if (reason) console.warn(`aviso: ${label}: não foi possível calcular o hash (${reason}); âncora sem hash`);
+      else console.warn(`aviso: ${label} não existe; âncora sem hash`);
     }
     anchors.push(a);
   }

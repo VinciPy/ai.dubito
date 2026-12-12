@@ -30,7 +30,7 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
    (door 1), resolve `nome` ou `Classe.metodo` e devolve as declarações com o trecho e a assinatura
 3. `checks/symbol.ts` (exists) - `symbol-exists`: `pass`/`fail` conforme `expect`;
    `symbol-signature`: compara a assinatura normalizada com o `expect` normalizado
-4. `hashAnchor` (exists) - com `symbol` em linguagem suportada, devolve o hash do trecho
+4. `hashAnchor` (exists; embrulha `hashAnchorDetailed`, que também devolve o motivo da falha) - com `symbol` em linguagem suportada, devolve o hash do trecho
    (door 2)
 5. `verifyMemory` (exists) - se o hash do símbolo difere do gravado, compara o gravado com o hash
    do arquivo inteiro; se bater e o símbolo existe, considera que não mudou (AD-001)
@@ -46,7 +46,8 @@ via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` /
 quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula
 arquivo acima de 2 MiB com aviso no motivo. Motivos não ecoam mais que 200 caracteres (assinatura,
 valor do `json-path`) e o erro de gramática sai sem caminho absoluto (`<pkg>` no lugar da raiz do
-pacote).
+pacote). `dubito add` diferencia `arquivo#nome não existe; âncora sem hash` (ausente) de
+`arquivo#nome: não foi possível calcular o hash (<motivo>); âncora sem hash` (falha).
 
 ```mermaid
 flowchart LR
