@@ -42,7 +42,9 @@ caminho absoluto, `..` que escapa e symlink que sai da raiz (conferido por `real
 `unknown` (`caminho fora do repositório`) nos checks e `null` em `hashAnchor`/`hashSource`; os globs
 não seguem symlinks. Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
 `hashAnchor` (`unknown` `arquivo grande demais para o parse` / `null`), e o parse tem limite de 2 s
-via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`).
+via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`). O `grep` limita o padrão a 200 caracteres, rejeita
+quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula
+arquivo acima de 2 MiB com aviso no motivo.
 
 ```mermaid
 flowchart LR
@@ -168,6 +170,7 @@ Uma memória ancorada em `arquivo#símbolo` só é dada como alterada quando o s
 | Símbolos aninhados além de `Classe.metodo` (funções internas, namespaces, `A.B.c`) | escopo escolhido pelo user: top-level + `Classe.metodo` |
 | Comparação semântica de tipos (aliases, ordem de union, `Array<T>` vs `T[]`) | user escolheu texto normalizado |
 | Incluir `symbol-signature` no prompt da destilação (`distill.ts:58`) | muda o comportamento do extrator com LLM; vira item próprio |
+| Prova de ausência de ReDoS no `grep` | o limite de 200 caracteres e a heurística de quantificador aninhado são mitigação: alternância sobreposta como `(a|a)*` passa; a troca para ripgrep (motor sem backtracking) fecha o assunto |
 | Usar tree-sitter no `grep` ou no hook Rust | o hook só lê o índice; o grep troca para ripgrep em outro item |
 
 ## Assumptions

@@ -1,10 +1,10 @@
 # symbol-* com tree-sitter checks
 
 Build: `pnpm typecheck`
-Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts --reporter=verbose`
+Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-43 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+45 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -140,6 +140,11 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e
 **C43** - Parse que passa do tempo máximo (2 s, `setParseTimeout` nos testes) é cancelado: os dois checks dão `unknown` com motivo `tempo de parse excedido` e `hashAnchor` devolve `null`; voltando ao padrão o mesmo arquivo decide (DoS)
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e de tempo do parse > parse que passa do tempo dá unknown nos checks e null em hashAnchor
 
+**C44** - `grep` dá `unknown` com motivo `padrão inválido ou grande demais` para padrão com mais de 200 caracteres, regex inválida e quantificador aninhado óbvio (`(a+)+`, `(a*)*`, `(a+)*`, `(x|a+){2,}`, `((a+))+`, `(?:a+)+`); padrões comuns (`: number`, `(foo|bar)+`, `\(a\+\)\+`, `[+*]+`) e de exatamente 200 caracteres seguem aceitos (ReDoS, mitigação)
+Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > rejeita quantificador aninhado óbvio e padrão longo, mas aceita padrões comuns
+**C45** - `grep` pula arquivo acima de 2 MiB e diz no motivo `N arquivo(s) acima de 2 MiB pulados`, tanto em `fail` quanto em `pass` (ReDoS, mitigação)
+Proof: run unit | ✓ packages/verify/src/grep.test.ts > grep contra ReDoS (mitigação) > pula arquivo acima de 2 MiB e avisa no motivo
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -161,6 +166,7 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > limites de tamanho e
 | carregamento da gramática, door 1 (2) | `Parser.init` rejeitado C30 · cache novo preservado C31 | - |
 | confinamento de caminho (8) | helper C38 · symbol-exists C39 · symbol-signature C39 · hashAnchor C39 · grep C40 · json-path C40 · path-exists C40 · data/hashSource C41 | - |
 | limites do parse (2) | tamanho C42 · tempo C43 | - |
+| mitigação de ReDoS no grep (2) | padrão e aninhamento C44 · arquivo grande C45 | - |
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 
