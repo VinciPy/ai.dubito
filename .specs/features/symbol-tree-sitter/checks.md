@@ -203,6 +203,6 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por 
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** Verifier at `c123275` - returned (4 achados, fechados em 127009f, 5674916, 4dec7e0)
+- **Dispatched:** Verifier at `c123275` - returned (4 achados, fechados em 127009f, 5674916, 4dec7e0); Verifier 2 (fresh, revisa os agentes A, B e C: 2428f3b..916feec) at `HEAD` desta linha, ainda sem retorno
 - **Boundary:** C1-C22 closed at `c123275` (proofs.md: 24 pass, 0 fail; tree dirty só pelo `Cargo.lock` não rastreado que já existia antes)
 - **Abandoned:** `onlyBuiltDependencies` da door 1 - trocado por `neverBuiltDependencies` (Landing 1a)
