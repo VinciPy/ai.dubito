@@ -40,7 +40,8 @@ em `packages/verify` e são testadas com vitest sobre arquivos-fonte de fixture.
 Todo `path`/`target` vindo do frontmatter passa por `confine.ts` (`resolveInside`, `globInside`):
 caminho absoluto, `..` que escapa e symlink que sai da raiz (conferido por `realpath`) dão
 `unknown` (`caminho fora do repositório`) nos checks e `null` em `hashAnchor`/`hashSource`; os globs
-não seguem symlinks. Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
+não atravessam symlink de diretório, mas listam symlink de arquivo e o `realpath` decide (destino dentro da raiz
+vale, fora da raiz é descartado). Arquivo acima de 2 MiB (`MAX_FILE_BYTES`) não é lido por symbol nem por
 `hashAnchor` com `symbol` em linguagem suportada (`unknown` `arquivo grande demais para o parse` / `null`; sem símbolo o hash do arquivo inteiro não tem limite, AC 14), e o parse tem limite de 2 s
 via `progressCallback` da web-tree-sitter (`unknown` `tempo de parse excedido` / `null`). O `grep` limita o padrão a 200 caracteres, rejeita
 quantificador aninhado óbvio por heurística (`unknown` `padrão inválido ou grande demais`) e pula

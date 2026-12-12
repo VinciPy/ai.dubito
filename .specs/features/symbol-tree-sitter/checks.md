@@ -4,7 +4,7 @@ Build: `pnpm typecheck`
 Run unit: `pnpm vitest run packages/verify/src/symbol.test.ts packages/verify/src/symbolHash.test.ts packages/verify/src/confine.test.ts packages/verify/src/grep.test.ts packages/verify/src/reasons.test.ts packages/verify/src/deps.test.ts --reporter=verbose`
 Plan: `.specs/features/symbol-tree-sitter/plan.md`
 
-52 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
+53 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
 ## Checks
 
@@ -164,6 +164,8 @@ Proof: run unit | ✓ packages/verify/src/symbolHash.test.ts > aviso do add por 
 
 **C52** - Sem `symbol` ou em extensão não suportada, `hashAnchor` devolve o hash do arquivo inteiro (`hashText`) mesmo acima de 2 MiB; com `symbol` em linguagem suportada acima de 2 MiB devolve `null` com o motivo `arquivo grande demais para o parse` (AC 14)
 Proof: run unit | ✓ packages/verify/src/confine.test.ts > AC 14: hash sem símbolo não tem limite de tamanho > arquivo acima de 2 MiB sem símbolo ou em extensão não suportada dá o hash do arquivo inteiro; com símbolo dá null com motivo
+**C53** - Symlink de arquivo cujo destino real fica dentro da raiz é aceito por `path-exists`, `grep` (`present` e `absent` corretos) e `hashSource`; com destino fora da raiz é descartado; symlink quebrado não lança exceção (confinamento, achado do segundo Verifier)
+Proof: run unit | ✓ packages/verify/src/confine.test.ts > symlink de arquivo para dentro da raiz > é aceito por path-exists, grep e hashSource; para fora é descartado; quebrado não lança
 
 ## Coverage
 
@@ -193,6 +195,7 @@ Proof: run unit | ✓ packages/verify/src/confine.test.ts > AC 14: hash sem sím
 | Landing doors (2) | door 1 C21 C22 C30 C31 · door 2 C15 C16 C18 | - |
 | gramáticas (4) | `typescript` C21 · `tsx` C21 · `javascript` C21 · `python` C21 | - |
 | AC 14 acima de 2 MiB (3) | sem símbolo C52 · extensão não suportada C52 · com símbolo C52 | - |
+| symlinks de arquivo (3) | interno C53 · para fora C53 · quebrado C53 | - |
 
 ## Swept
 

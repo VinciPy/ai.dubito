@@ -57,14 +57,27 @@ export function globIsConfined(pattern: string): boolean {
 }
 
 /**
- * Glob confinado à raiz: null se o padrão escapa; senão os arquivos (ordenados) sem seguir symlinks,
- * descartando os que o realpath leva para fora da raiz.
+ * Glob confinado à raiz: null se o padrão escapa; senão os arquivos (ordenados). Não segue symlink de
+ * diretório, mas lista symlink de arquivo e deixa o realpath decidir: destino dentro da raiz fica,
+ * fora da raiz é descartado. Com `onlyFiles` (padrão), diretório e symlink quebrado ficam de fora.
  */
 export async function globInside(root: string, pattern: string, opts: { onlyFiles?: boolean } = {}): Promise<string[] | null> {
   if (!globIsConfined(pattern)) return null;
-  const hits = await fg(pattern, { cwd: root, dot: true, followSymbolicLinks: false, ...opts });
+  const onlyFiles = opts.onlyFiles ?? true;
+  const hits = await fg(pattern, { cwd: root, dot: true, followSymbolicLinks: false, onlyFiles: false });
   const ok: string[] = [];
-  for (const h of hits) if (await resolveInside(root, h)) ok.push(h);
+  for (const h of hits) {
+    const abs = await resolveInside(root, h);
+    if (!abs) continue;
+    if (onlyFiles) {
+      try {
+        if (!(await stat(abs)).isFile()) continue;
+      } catch {
+        continue;
+      }
+    }
+    ok.push(h);
+  }
   return ok.sort();
 }
 

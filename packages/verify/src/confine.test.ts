@@ -151,3 +151,26 @@ describe("AC 14: hash sem símbolo não tem limite de tamanho", () => {
     expect(d.reason).toContain("arquivo grande demais para o parse");
   });
 });
+
+describe("symlink de arquivo para dentro da raiz", () => {
+  it("é aceito por path-exists, grep e hashSource; para fora é descartado; quebrado não lança", async () => {
+    const { root } = await fixture();
+    await mkdir(join(root, "real"));
+    await writeFile(join(root, "real/x.ts"), "export const n: number = 1;\n");
+    await symlink(join(root, "real/x.ts"), join(root, "lnk.ts"));
+    await symlink("../outside/secret.ts", join(root, "lnkout.ts"));
+    await symlink(join(root, "nao-existe.ts"), join(root, "quebrado.ts"));
+    expect((await pathExists(chk("path-exists", "lnk.ts"), { root })).outcome).toBe("pass");
+    expect((await grep(chk("grep", "lnk.ts:::\\s*number"), { root })).outcome).toBe("pass");
+    expect((await grep(chk("grep", "lnk.ts:::\\s*number", { expect: "absent" }), { root })).outcome).toBe("fail");
+    expect((await grep(chk("grep", "lnk.ts:::\\s*string", { expect: "absent" }), { root })).outcome).toBe("pass");
+    expect(await hashSource(root, "lnk.ts")).toMatch(/^sha256:/);
+    expect(await globInside(root, "*.ts", { onlyFiles: true })).toEqual(["in.ts", "lnk.ts"]);
+    expect(await globInside(root, "lnkout.ts")).toEqual([]);
+    expect(await hashSource(root, "lnkout.ts")).toBeNull();
+    expect((await pathExists(chk("path-exists", "lnkout.ts"), { root })).outcome).toBe("fail");
+    expect(await globInside(root, "quebrado.ts")).toEqual([]);
+    expect(await globInside(root, "quebrado.ts", { onlyFiles: false })).toEqual(["quebrado.ts"]);
+    expect((await grep(chk("grep", "quebrado.ts:::x"), { root })).outcome).toBe("fail");
+  });
+});
