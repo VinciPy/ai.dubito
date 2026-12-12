@@ -234,6 +234,10 @@ dubito/
 2. **Fase 1, \~3 semanas:** `core` + `verify` com `path-exists`, `anchor-hash`, `json-path` e `grep`; `compile`; `init`; e dogfooding no próprio repo.
 3. **Fase 2, \~3 semanas:** `symbol-*` com tree-sitter, hook pre-edit, `verify` no CI, destilação com LLM e parser do Codex.
 4. **Fase 3, \~4 semanas:** harness de replay, números no README e, depois, dream via PR e MCP de busca.
+5. **Promoção de memória a gate (depois da Fase 3):** detectar memórias que viram regra determinística e sugerir um gate. O dubito só **sugere**; executar e orquestrar gates fica fora do escopo (pode virar projeto separado se o formato pegar).
+   - **Heurística de candidata:** memória do tipo regra/proibição (`nunca`, `sempre`, `não`) reforçada ou violada 3x ou mais nos transcripts, com condição verificável mecanicamente (comando, caminho, padrão de texto).
+   - **Saída:** sugestão neutra em YAML/JSON (`trigger`, `condition`, `action`, `source_memory`, `evidence`), mais um snippet pronto para hook do Claude Code (`settings.json`) ou `.git/hooks`.
+   - **Critério de corte:** se a feature precisa saber o que é uma memória, fica no dubito; se precisa executar ou orquestrar a regra, vai para outro projeto.
 
 **Riscos:**
 
